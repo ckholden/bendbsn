@@ -38,10 +38,34 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
+        /* =========================================================
+           APA, C High Desert (plan push 16)
+           Page chrome only: colours come from the --clx-* tokens in
+           /shared/clinical-ui.css, so both themes follow them. Type,
+           radius and spacing are the plan's section 7 scale, in rem so
+           they follow the browser's text size (15px UI text, 16px in
+           fields so iOS does not zoom, 17px in the body textarea).
+           The paper PREVIEW below (.preview-*) is unchanged: Times New
+           Roman, 12pt, double spaced, paper white in both themes.
+           ========================================================= */
+        :root {
+            --apa-type-xs:    0.75rem;    /* 12 */
+            --apa-type-sm:    0.8125rem;  /* 13 */
+            --apa-type-base:  0.9375rem;  /* 15 */
+            --apa-type-field: 1rem;       /* 16 */
+            --apa-type-lg:    1.0625rem;  /* 17 */
+            --apa-type-2xl:   1.75rem;    /* 28 */
+            --apa-type-3xl:   2.5rem;     /* 40 */
+            --apa-radius-ctl:  10px;      /* buttons and fields */
+            --apa-radius-card: 14px;
+            --apa-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+        }
+
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: var(--apa-type-base);
+            line-height: 1.5;
             min-height: 100vh;
             min-height: 100dvh;
         }
@@ -49,63 +73,106 @@
         .container {
             max-width: 900px;
             margin: 0 auto;
+            padding: 24px 16px 48px;
         }
 
         .content { padding: 0; }
 
+        /* ---- Page title: 40px, 28px on phones ---- */
+        .clx-page-title-bar {
+            padding: 0;
+            border-bottom: 0;
+            margin-bottom: 24px;
+        }
+        .clx-page-title {
+            font-size: var(--apa-type-3xl);
+            line-height: 1.1;
+            letter-spacing: -0.015em;
+            overflow-wrap: anywhere;
+        }
+        .clx-page-subtitle {
+            font-size: var(--apa-type-base);
+            margin-top: 6px;
+        }
+
+        /* ---- Tabs: the current tab gets a Basalt bar (ink in dark) ---- */
         .tabs {
             display: flex;
-            gap: 5px;
-            margin-bottom: 25px;
-            border-bottom: 2px solid var(--clx-border);
-            padding-bottom: 0;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--clx-border);
         }
 
         .tab {
-            padding: 12px 24px;
+            min-height: 44px;
+            padding: 0 16px;
             background: none;
-            border: none;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--clx-text-secondary);
-            cursor: pointer;
-            border-bottom: 3px solid transparent;
-            margin-bottom: -2px;
-            transition: all 0.2s;
+            border: 0;
+            border-radius: var(--apa-radius-ctl) var(--apa-radius-ctl) 0 0;
             font-family: inherit;
+            font-size: var(--apa-type-base);
+            font-weight: 600;
+            color: var(--clx-text-muted);
+            cursor: pointer;
+            white-space: nowrap;
         }
 
-        .tab:hover { color: var(--clx-accent); }
+        .tab:hover {
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-hover);
+        }
         .tab.active {
-            color: var(--clx-accent);
-            border-bottom-color: var(--clx-accent);
+            color: var(--clx-text-primary);
+            font-weight: 700;
+            box-shadow: inset 0 -3px 0 var(--clx-text-primary);
         }
 
         .tab-content { display: none; }
         .tab-content.active { display: block; }
 
+        /* ---- Notices ---- */
+        .info-box {
+            background: var(--clx-quiet);
+            color: var(--clx-quiet-text);
+            border-radius: var(--apa-radius-ctl);
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: var(--apa-type-base);
+            line-height: 1.5;
+        }
+
+        /* ---- Cards ---- */
         .form-section {
-            background: var(--clx-bg-surface-2);
+            background: var(--clx-bg-surface);
             border: 1px solid var(--clx-border);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 20px;
+            border-radius: var(--apa-radius-card);
+            padding: 20px 24px 24px;
+            margin-bottom: 16px;
         }
 
         .form-section h3 {
             color: var(--clx-text-primary);
-            font-size: 16px;
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--clx-border);
+            font-size: var(--apa-type-lg);
+            font-weight: 700;
+            line-height: 1.3;
+            margin-bottom: 16px;
         }
 
+        .section-intro {
+            margin-bottom: 16px;
+            color: var(--clx-text-secondary);
+            font-size: var(--apa-type-base);
+        }
+
+        /* ---- Fields ---- */
         .form-row {
             display: flex;
-            gap: 15px;
-            margin-bottom: 15px;
+            gap: 16px;
+            margin-bottom: 16px;
             flex-wrap: wrap;
         }
+        .form-row.align-end { align-items: flex-end; }
 
         .form-group {
             flex: 1;
@@ -116,6 +183,13 @@
             flex: 100%;
             min-width: 100%;
         }
+        /* A full-width field outside a row needs the row's spacing */
+        .form-section > .form-group,
+        .reference-form > .form-group { margin-bottom: 16px; }
+        .form-section > .form-group:last-child { margin-bottom: 0; }
+
+        .form-group.grow-3 { flex: 3; }
+        .form-group.fit { flex: 0 0 auto; min-width: 0; }
 
         /* Short values (year, volume/issue, pages, edition): stop them taking half
            the row, but keep room for "pp. 100-150" / "2nd ed." without clipping */
@@ -129,118 +203,161 @@
             font-weight: 600;
             color: var(--clx-text-primary);
             margin-bottom: 6px;
-            font-size: 13px;
+            font-size: var(--apa-type-base);
         }
 
         .form-group input,
         .form-group select,
         .form-group textarea {
             width: 100%;
-            padding: 10px 14px;
-            border: 1px solid var(--clx-border);
-            border-radius: 8px;
-            font-size: 14px;
+            min-height: 44px;
+            padding: 10px 12px;
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--apa-radius-ctl);
+            font-size: var(--apa-type-field);
             font-family: inherit;
             background: var(--clx-bg-surface);
             color: var(--clx-text-primary);
         }
 
+        .form-group input::placeholder,
+        .form-group textarea::placeholder {
+            color: var(--clx-text-muted);
+            opacity: 1;
+        }
+
         .form-group textarea {
             min-height: 150px;
             resize: vertical;
+            font-size: var(--apa-type-lg);
             line-height: 1.6;
         }
 
-        .btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 8px;
-            font-size: 14px;
+        /* ---- Buttons (colours come from the shared .btn-* rules;
+           button.btn matches the weight of the shared size rule) ---- */
+        .btn,
+        button.btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 18px;
+            border-radius: var(--apa-radius-ctl);
+            font-size: var(--apa-type-base);
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s;
             font-family: inherit;
         }
 
         .btn:disabled {
             opacity: 0.7;
             cursor: not-allowed;
-            transform: none !important;
         }
+
+        .reference-form > .btn-primary { margin-top: 4px; }
 
         .action-buttons {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             justify-content: center;
-            margin-top: 20px;
-            padding-top: 20px;
-            border-top: 2px solid var(--clx-border);
+            margin-top: 24px;
+            padding-top: 24px;
+            border-top: 1px solid var(--clx-border);
             flex-wrap: wrap;
         }
 
-        /* Reference Builder */
+        /* ---- Source type: one-choice chips. Selected is a Basalt fill
+           (ink in dark) with a check mark, as on RN Notes ---- */
         .reference-type-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-            gap: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
             margin-bottom: 20px;
         }
 
         .ref-type-btn {
-            padding: 15px 10px;
-            background: var(--clx-bg-surface-2);
-            border: 2px solid var(--clx-border);
-            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
+            padding: 0 16px 0 12px;
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border-field);
+            border-radius: 999px;
             cursor: pointer;
-            text-align: center;
-            transition: all 0.2s;
             font-family: inherit;
             color: var(--clx-text-primary);
         }
+        /* Unselected: an empty ring. Selected: a check mark. */
+        .ref-type-btn::before {
+            content: '';
+            flex: none;
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--clx-border-field);
+            border-radius: 50%;
+        }
 
         .ref-type-btn:hover {
-            border-color: var(--clx-accent);
+            background: var(--clx-bg-hover);
+            border-color: var(--clx-text-primary);
         }
 
-        .ref-type-btn.active {
-            border-color: var(--clx-accent);
-            background: var(--clx-accent-subtle);
-            color: var(--clx-text-primary);
+        .ref-type-btn.active,
+        .ref-type-btn.active:hover {
+            background: var(--clx-text-primary);
+            border-color: var(--clx-text-primary);
+            color: var(--clx-bg-canvas);
+        }
+        .ref-type-btn.active::before {
+            border: 0;
+            border-radius: 0;
+            background: currentColor;
+            -webkit-mask: var(--apa-check) center / 16px 16px no-repeat;
+            mask: var(--apa-check) center / 16px 16px no-repeat;
         }
 
-        .ref-type-btn .icon { font-size: 24px; display: block; margin-bottom: 5px; }
-        .ref-type-btn .label { font-size: 12px; font-weight: 600; }
+        .ref-type-btn .label { font-size: var(--apa-type-base); font-weight: 600; }
 
         .reference-form { display: none; }
         .reference-form.active { display: block; }
 
+        /* ---- Your references ---- */
         .reference-list {
             background: var(--clx-bg-surface-2);
             border: 1px solid var(--clx-border);
-            border-radius: 8px;
-            padding: 15px;
+            border-radius: var(--apa-radius-ctl);
+            padding: 12px;
             min-height: 100px;
-            max-height: 300px;
+            max-height: 360px;
             overflow-y: auto;
         }
 
+        .ref-empty {
+            color: var(--clx-text-secondary);
+            text-align: center;
+            padding: 20px;
+        }
+
         .reference-item {
-            padding: 12px;
+            padding: 12px 14px;
             background: var(--clx-bg-surface);
-            border-radius: 6px;
-            margin-bottom: 10px;
+            border: 1px solid var(--clx-border);
+            border-radius: var(--apa-radius-ctl);
+            margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 10px;
-            border-left: 3px solid var(--clx-accent);
+            gap: 12px;
         }
 
         .reference-item:last-child { margin-bottom: 0; }
 
         .reference-text {
             flex: 1;
-            font-size: 13px;
+            min-width: 0;
+            font-size: var(--apa-type-base);
             line-height: 1.5;
             word-break: break-word;
             color: var(--clx-text-primary);
@@ -252,26 +369,27 @@
         }
 
         .delete-ref {
-            background: var(--clx-danger);
-            color: #fff;
-            border: none;
-            padding: 5px 10px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
             flex-shrink: 0;
-        }
-
-        .delete-ref:hover { filter: brightness(0.92); }
-
-        [data-theme="dark"] .delete-ref {
-            background: var(--clx-danger-bg);
-            color: var(--clx-danger-text);
+            min-height: 36px;
+            padding: 0 12px;
+            background: transparent;
+            color: var(--clx-danger);
             border: 1px solid var(--clx-danger);
+            border-radius: var(--apa-radius-ctl);
+            font-family: inherit;
+            font-size: var(--apa-type-sm);
+            font-weight: 600;
+            cursor: pointer;
         }
 
-        [data-theme="dark"] .delete-ref:hover { filter: brightness(1.2); }
+        .delete-ref:hover { background: var(--clx-danger-bg); }
 
+        .ref-list-actions {
+            margin-top: 16px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
         /* Preview — intentionally paper-white for accurate APA preview */
         .preview-container {
             background: white;
@@ -341,42 +459,48 @@
         }
 
         /* Responsive */
+        @media (max-width: 899px) {
+            .container { padding: 16px 8px 32px; }
+        }
+
         @media (max-width: 768px) {
             .form-row { flex-direction: column; }
             .form-group { min-width: 100%; }
             .form-group.short { flex: 1; min-width: 100%; }
-            .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-            .tab { padding: 10px 16px; font-size: 13px; white-space: nowrap; }
+            .form-group.fit { min-width: 0; }
             .preview-container { padding: 20px 30px; }
+        }
+
+        @media (max-width: 700px) {
+            .clx-page-title { font-size: var(--apa-type-2xl); line-height: 1.15; }
         }
 
         @media (max-width: 600px) {
             .preview-container { padding: 20px 16px; font-size: 11pt; }
-            .form-section { padding: 14px; }
+            .form-section { padding: 16px; }
         }
 
         @media (max-width: 480px) {
-            .content { padding: 20px 15px; }
-            .reference-type-grid { grid-template-columns: repeat(2, 1fr); }
-            .tab { padding: 8px 12px; font-size: 12px; }
-            /* App-like flush layout */
-            .container { padding: 0 8px !important; max-width: 100% !important; }
-            .form-section { border-radius: 0 !important; }
+            .container { padding: 20px 0 32px; max-width: 100%; }
+            /* Four equal tabs that never scroll sideways */
+            .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+            .tab { padding: 6px 4px; font-size: var(--apa-type-sm); white-space: normal; line-height: 1.2; }
+            .action-buttons .btn { flex: 1 1 100%; }
         }
 
         /* 44px touch targets on touch devices */
         @media (pointer: coarse) {
             .btn, .tab, .ref-type-btn, .delete-ref { min-height: 44px; }
             .delete-ref { min-width: 64px; }
-            .form-group input, .form-group select { min-height: 44px; }
         }
 
         /* Helper text */
         .helper-text {
-            font-size: 11px;
-            color: var(--clx-text-secondary);
-            margin-top: 4px;
+            font-size: var(--apa-type-sm);
+            color: var(--clx-text-muted);
+            margin-top: 6px;
         }
+        .helper-text.pull-up { margin-top: -6px; }
 
         .helper-text-row {
             display: flex;
@@ -387,16 +511,7 @@
         .word-count {
             flex-shrink: 0;
             white-space: nowrap;
-        }
-
-        .info-box {
-            background: var(--clx-accent-subtle);
-            border: 1px solid var(--clx-border);
-            border-radius: 8px;
-            padding: 12px 15px;
-            margin-bottom: 15px;
-            font-size: 13px;
-            color: var(--clx-accent);
+            font-variant-numeric: tabular-nums;
         }
     </style>
 </head>
@@ -483,36 +598,36 @@
 
                     <div class="form-group full-width">
                         <label>Paper Title</label>
-                        <input type="text" id="paperTitle" placeholder="Enter your paper title (bold, title case)">
+                        <input class="clx-field-lg" type="text" id="paperTitle" placeholder="Enter your paper title (bold, title case)">
                         <div class="helper-text">Use title case - capitalize major words</div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
                             <label>Author Name</label>
-                            <input type="text" id="authorName" placeholder="First Last">
+                            <input class="clx-field-lg" type="text" id="authorName" placeholder="First Last">
                         </div>
                         <div class="form-group">
                             <label>Institutional Affiliation</label>
-                            <input type="text" id="institution" placeholder="e.g., Oregon Health & Science University">
+                            <input class="clx-field-lg" type="text" id="institution" placeholder="e.g., Oregon Health & Science University">
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
                             <label>Course Number and Name</label>
-                            <input type="text" id="courseName" placeholder="e.g., NUR 320: Health Assessment">
+                            <input class="clx-field-lg" type="text" id="courseName" placeholder="e.g., NUR 320: Health Assessment">
                         </div>
                         <div class="form-group">
                             <label>Instructor Name</label>
-                            <input type="text" id="instructorName" placeholder="e.g., Professor Jane Smith">
+                            <input class="clx-field-lg" type="text" id="instructorName" placeholder="e.g., Professor Jane Smith">
                         </div>
                     </div>
 
                     <div class="form-row">
                         <div class="form-group">
                             <label>Due Date</label>
-                            <input type="date" id="dueDate">
+                            <input class="clx-field-lg" type="date" id="dueDate">
                         </div>
                     </div>
                 </div>
@@ -529,7 +644,7 @@
 
                     <div class="form-group full-width">
                         <label>Paper Content</label>
-                        <textarea id="bodyContent" rows="15" placeholder="Enter your paper content here...
+                        <textarea class="clx-field-lg" id="bodyContent" rows="15" placeholder="Enter your paper content here...
 
 Start each paragraph with a topic sentence. The Word document will automatically format with proper indentation.
 
@@ -555,41 +670,37 @@ Your content will be exported with:
                 <!-- Quick Add from URL -->
                 <div class="form-section">
                     <h3>Quick Add from URL</h3>
-                    <p style="margin-bottom: 15px; color: var(--clx-text-secondary); font-size: 13px;">Paste a link to an article, book, or webpage to automatically populate citation fields:</p>
+                    <p class="section-intro">Paste a link to an article, book, or webpage to automatically populate citation fields:</p>
 
-                    <div class="form-row" style="align-items: flex-end;">
-                        <div class="form-group" style="flex: 3;">
+                    <div class="form-row align-end">
+                        <div class="form-group grow-3">
                             <label>URL or DOI</label>
-                            <input type="text" id="citationUrl" placeholder="https://doi.org/... or https://pubmed.ncbi.nlm.nih.gov/... or any article URL" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();document.getElementById('fetchCitationBtn').click();}">
+                            <input class="clx-field-lg" type="text" id="citationUrl" placeholder="https://doi.org/... or https://pubmed.ncbi.nlm.nih.gov/... or any article URL" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();document.getElementById('fetchCitationBtn').click();}">
                         </div>
-                        <div class="form-group" style="flex: 0 0 auto;">
+                        <div class="form-group fit">
                             <button class="btn btn-primary" onclick="fetchCitationFromUrl()" id="fetchCitationBtn">
                                 <span id="fetchBtnText">Fetch Citation</span>
                             </button>
                         </div>
                     </div>
-                    <div class="helper-text" style="margin-top: -10px;">Supports DOI links, PubMed, Google Books, news articles, and most academic sources. Fields will be populated below for review before adding.</div>
+                    <div class="helper-text pull-up">Supports DOI links, PubMed, Google Books, news articles, and most academic sources. Fields will be populated below for review before adding.</div>
                 </div>
 
                 <div class="form-section">
                     <h3>Reference Generator</h3>
-                    <p style="margin-bottom: 15px; color: var(--clx-text-secondary); font-size: 13px;">Select a source type to generate a properly formatted APA reference:</p>
+                    <p class="section-intro">Select a source type to generate a properly formatted APA reference:</p>
 
                     <div class="reference-type-grid">
-                        <button class="ref-type-btn active" onclick="selectRefType('journal')" data-type="journal">
-                            <span class="icon">📄</span>
+                        <button type="button" class="ref-type-btn active" onclick="selectRefType('journal')" data-type="journal" aria-pressed="true">
                             <span class="label">Journal Article</span>
                         </button>
-                        <button class="ref-type-btn" onclick="selectRefType('book')" data-type="book">
-                            <span class="icon">📚</span>
+                        <button type="button" class="ref-type-btn" onclick="selectRefType('book')" data-type="book" aria-pressed="false">
                             <span class="label">Book</span>
                         </button>
-                        <button class="ref-type-btn" onclick="selectRefType('website')" data-type="website">
-                            <span class="icon">🌐</span>
+                        <button type="button" class="ref-type-btn" onclick="selectRefType('website')" data-type="website" aria-pressed="false">
                             <span class="label">Website</span>
                         </button>
-                        <button class="ref-type-btn" onclick="selectRefType('chapter')" data-type="chapter">
-                            <span class="icon">📖</span>
+                        <button type="button" class="ref-type-btn" onclick="selectRefType('chapter')" data-type="chapter" aria-pressed="false">
                             <span class="label">Book Chapter</span>
                         </button>
                     </div>
@@ -599,39 +710,39 @@ Your content will be exported with:
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Author(s)</label>
-                                <input type="text" id="journalAuthors" placeholder="Last, F. M., & Last, F. M.">
+                                <input class="clx-field-lg" type="text" id="journalAuthors" placeholder="Last, F. M., & Last, F. M.">
                                 <div class="helper-text">Format: Last, F. M. Use & before last author</div>
                             </div>
                             <div class="form-group short">
                                 <label>Publication Year</label>
-                                <input type="text" id="journalYear" placeholder="2024">
+                                <input class="clx-field-lg" type="text" id="journalYear" placeholder="2024">
                             </div>
                         </div>
                         <div class="form-group full-width">
                             <label>Article Title</label>
-                            <input type="text" id="journalTitle" placeholder="Article title in sentence case">
+                            <input class="clx-field-lg" type="text" id="journalTitle" placeholder="Article title in sentence case">
                         </div>
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Journal Name</label>
-                                <input type="text" id="journalName" placeholder="Journal Name in Title Case (italicized)">
+                                <input class="clx-field-lg" type="text" id="journalName" placeholder="Journal Name in Title Case (italicized)">
                             </div>
                             <div class="form-group short">
                                 <label>Volume(Issue)</label>
-                                <input type="text" id="journalVolume" placeholder="12(3)">
+                                <input class="clx-field-lg" type="text" id="journalVolume" placeholder="12(3)">
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group short">
                                 <label>Page Range</label>
-                                <input type="text" id="journalPages" placeholder="45-67">
+                                <input class="clx-field-lg" type="text" id="journalPages" placeholder="45-67">
                             </div>
                             <div class="form-group">
                                 <label>DOI (if available)</label>
-                                <input type="text" id="journalDoi" placeholder="https://doi.org/10.xxxx/xxxxx">
+                                <input class="clx-field-lg" type="text" id="journalDoi" placeholder="https://doi.org/10.xxxx/xxxxx">
                             </div>
                         </div>
-                        <button class="btn btn-primary" onclick="addReference('journal')" style="margin-top: 10px;">Add Reference</button>
+                        <button class="btn btn-primary" onclick="addReference('journal')">Add Reference</button>
                     </div>
 
                     <!-- Book Form -->
@@ -639,32 +750,32 @@ Your content will be exported with:
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Author(s)</label>
-                                <input type="text" id="bookAuthors" placeholder="Last, F. M., & Last, F. M.">
+                                <input class="clx-field-lg" type="text" id="bookAuthors" placeholder="Last, F. M., & Last, F. M.">
                             </div>
                             <div class="form-group short">
                                 <label>Publication Year</label>
-                                <input type="text" id="bookYear" placeholder="2024">
+                                <input class="clx-field-lg" type="text" id="bookYear" placeholder="2024">
                             </div>
                         </div>
                         <div class="form-group full-width">
                             <label>Book Title</label>
-                            <input type="text" id="bookTitle" placeholder="Book title in sentence case (italicized)">
+                            <input class="clx-field-lg" type="text" id="bookTitle" placeholder="Book title in sentence case (italicized)">
                         </div>
                         <div class="form-row">
                             <div class="form-group short">
                                 <label>Edition (if not first)</label>
-                                <input type="text" id="bookEdition" placeholder="2nd ed.">
+                                <input class="clx-field-lg" type="text" id="bookEdition" placeholder="2nd ed.">
                             </div>
                             <div class="form-group">
                                 <label>Publisher</label>
-                                <input type="text" id="bookPublisher" placeholder="Publisher Name">
+                                <input class="clx-field-lg" type="text" id="bookPublisher" placeholder="Publisher Name">
                             </div>
                         </div>
                         <div class="form-group full-width">
                             <label>DOI or URL (if available)</label>
-                            <input type="text" id="bookDoi" placeholder="https://doi.org/10.xxxx/xxxxx">
+                            <input class="clx-field-lg" type="text" id="bookDoi" placeholder="https://doi.org/10.xxxx/xxxxx">
                         </div>
-                        <button class="btn btn-primary" onclick="addReference('book')" style="margin-top: 10px;">Add Reference</button>
+                        <button class="btn btn-primary" onclick="addReference('book')">Add Reference</button>
                     </div>
 
                     <!-- Website Form -->
@@ -672,26 +783,26 @@ Your content will be exported with:
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Author(s) or Organization</label>
-                                <input type="text" id="websiteAuthors" placeholder="Organization Name or Last, F. M.">
+                                <input class="clx-field-lg" type="text" id="websiteAuthors" placeholder="Organization Name or Last, F. M.">
                             </div>
                             <div class="form-group">
                                 <label>Date (Year, Month Day)</label>
-                                <input type="text" id="websiteDate" placeholder="2024, January 15 or n.d.">
+                                <input class="clx-field-lg" type="text" id="websiteDate" placeholder="2024, January 15 or n.d.">
                             </div>
                         </div>
                         <div class="form-group full-width">
                             <label>Page/Article Title</label>
-                            <input type="text" id="websiteTitle" placeholder="Title of the webpage or article">
+                            <input class="clx-field-lg" type="text" id="websiteTitle" placeholder="Title of the webpage or article">
                         </div>
                         <div class="form-group full-width">
                             <label>Website Name</label>
-                            <input type="text" id="websiteName" placeholder="Website Name (italicized)">
+                            <input class="clx-field-lg" type="text" id="websiteName" placeholder="Website Name (italicized)">
                         </div>
                         <div class="form-group full-width">
                             <label>URL</label>
-                            <input type="text" id="websiteUrl" placeholder="https://www.example.com/page">
+                            <input class="clx-field-lg" type="text" id="websiteUrl" placeholder="https://www.example.com/page">
                         </div>
-                        <button class="btn btn-primary" onclick="addReference('website')" style="margin-top: 10px;">Add Reference</button>
+                        <button class="btn btn-primary" onclick="addReference('website')">Add Reference</button>
                     </div>
 
                     <!-- Book Chapter Form -->
@@ -699,47 +810,47 @@ Your content will be exported with:
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Chapter Author(s)</label>
-                                <input type="text" id="chapterAuthors" placeholder="Last, F. M., & Last, F. M.">
+                                <input class="clx-field-lg" type="text" id="chapterAuthors" placeholder="Last, F. M., & Last, F. M.">
                             </div>
                             <div class="form-group short">
                                 <label>Publication Year</label>
-                                <input type="text" id="chapterYear" placeholder="2024">
+                                <input class="clx-field-lg" type="text" id="chapterYear" placeholder="2024">
                             </div>
                         </div>
                         <div class="form-group full-width">
                             <label>Chapter Title</label>
-                            <input type="text" id="chapterTitle" placeholder="Chapter title in sentence case">
+                            <input class="clx-field-lg" type="text" id="chapterTitle" placeholder="Chapter title in sentence case">
                         </div>
                         <div class="form-row">
                             <div class="form-group">
                                 <label>Editor(s)</label>
-                                <input type="text" id="chapterEditors" placeholder="F. M. Last & F. M. Last (Eds.)">
+                                <input class="clx-field-lg" type="text" id="chapterEditors" placeholder="F. M. Last & F. M. Last (Eds.)">
                             </div>
                             <div class="form-group">
                                 <label>Book Title</label>
-                                <input type="text" id="chapterBookTitle" placeholder="Book title (italicized)">
+                                <input class="clx-field-lg" type="text" id="chapterBookTitle" placeholder="Book title (italicized)">
                             </div>
                         </div>
                         <div class="form-row">
                             <div class="form-group short">
                                 <label>Page Range</label>
-                                <input type="text" id="chapterPages" placeholder="pp. 100-150">
+                                <input class="clx-field-lg" type="text" id="chapterPages" placeholder="pp. 100-150">
                             </div>
                             <div class="form-group">
                                 <label>Publisher</label>
-                                <input type="text" id="chapterPublisher" placeholder="Publisher Name">
+                                <input class="clx-field-lg" type="text" id="chapterPublisher" placeholder="Publisher Name">
                             </div>
                         </div>
-                        <button class="btn btn-primary" onclick="addReference('chapter')" style="margin-top: 10px;">Add Reference</button>
+                        <button class="btn btn-primary" onclick="addReference('chapter')">Add Reference</button>
                     </div>
                 </div>
 
                 <div class="form-section">
                     <h3>Your References</h3>
                     <div class="reference-list" id="referenceList">
-                        <p style="color: var(--clx-text-secondary); text-align: center; padding: 20px;">No references added yet. Use the form above to add references.</p>
+                        <p class="ref-empty">No references added yet. Use the form above to add references.</p>
                     </div>
-                    <div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+                    <div class="ref-list-actions">
                         <button class="btn btn-secondary" onclick="sortReferences()">Sort Alphabetically</button>
                         <button class="btn btn-danger" onclick="clearReferences()">Clear All</button>
                     </div>
@@ -750,7 +861,7 @@ Your content will be exported with:
             <div id="tab-preview" class="tab-content">
                 <div class="form-section">
                     <h3>Document Preview</h3>
-                    <p style="margin-bottom: 15px; color: var(--clx-text-secondary); font-size: 13px;">This preview shows how your paper will look. The exported Word document will have proper APA formatting.</p>
+                    <p class="section-intro">This preview shows how your paper will look. The exported Word document will have proper APA formatting.</p>
 
                     <div class="preview-container" id="previewContainer">
                         <div class="preview-title-page">
@@ -968,8 +1079,10 @@ Your content will be exported with:
         // Reference Type Selection
         function selectRefType(type) {
             currentRefType = type;
-            document.querySelectorAll('.ref-type-btn').forEach(b => b.classList.remove('active'));
-            document.querySelector(`.ref-type-btn[data-type="${type}"]`).classList.add('active');
+            document.querySelectorAll('.ref-type-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+            const pick = document.querySelector(`.ref-type-btn[data-type="${type}"]`);
+            pick.classList.add('active');
+            pick.setAttribute('aria-pressed', 'true');
             document.querySelectorAll('.reference-form').forEach(f => f.classList.remove('active'));
             document.getElementById(`ref-${type}`).classList.add('active');
         }
@@ -1090,7 +1203,7 @@ Your content will be exported with:
             saveDraft(); // every add/delete/sort/clear re-renders — before the empty early-return
             const list = document.getElementById('referenceList');
             if (references.length === 0) {
-                list.innerHTML = '<p style="color: var(--clx-text-secondary); text-align: center; padding: 20px;">No references added yet.</p>';
+                list.innerHTML = '<p class="ref-empty">No references added yet.</p>';
                 return;
             }
 
@@ -1172,7 +1285,7 @@ Your content will be exported with:
         }
 
         // Inverse of escapeHtml, for plain-text sinks (docx TextRun escapes on its own).
-        // A detached <textarea> parses as RCDATA, so no markup or scripts are created.
+        // A detached <textarea class="clx-field-lg"> parses as RCDATA, so no markup or scripts are created.
         function decodeEntities(text) {
             const t = document.createElement('textarea');
             t.innerHTML = text;

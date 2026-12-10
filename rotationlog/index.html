@@ -26,136 +26,228 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
+        /* =========================================================
+           ROTATION LOG, C High Desert (plan push 16)
+           Colours come from the --clx-* tokens in /shared/clinical-ui.css,
+           so both themes follow them. Type, radius and spacing are the
+           plan's section 7 scale, in rem so they follow the browser's
+           text size (15px UI text, 16px in fields so iOS does not zoom).
+           A selected skill chip is a Basalt fill with Snow text and a
+           check mark, as the RN Notes format cards (in dark the fill is
+           the ink colour, because Basalt is the dark surface itself).
+           Tables: shared/clinical-ui.css owns the header type, cell
+           padding, zebra and hover (with important flags); this page
+           adds the frame, alignment and numerals.
+           ========================================================= */
+        :root {
+            --rl-type-xs:    0.75rem;    /* 12 */
+            --rl-type-sm:    0.8125rem;  /* 13 */
+            --rl-type-base:  0.9375rem;  /* 15 */
+            --rl-type-field: 1rem;       /* 16 */
+            --rl-type-lg:    1.0625rem;  /* 17 */
+            --rl-type-xl:    1.3125rem;  /* 21 */
+            --rl-type-2xl:   1.75rem;    /* 28 */
+            --rl-type-3xl:   2.5rem;     /* 40 */
+            --rl-radius-ctl:  10px;      /* buttons and fields */
+            --rl-radius-card: 14px;
+            --rl-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+        }
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 14px;
+            font-size: var(--rl-type-base);
+            line-height: 1.5;
             background: var(--clx-bg-canvas);
             color: var(--clx-text-primary);
             min-height: 100vh;
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            padding-bottom: 60px;
         }
-        .rl-page { max-width: 1000px; margin: 0 auto; padding: 16px; flex: 1; }
-        .rl-page-title { font-size: 20px; font-weight: 700; color: var(--clx-text-primary); }
-        .rl-page-sub { font-size: 13px; color: var(--clx-text-muted); margin-top: 2px; margin-bottom: 14px; }
+        .rl-ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .rl-page { width: 100%; max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; flex: 1; }
+        .rl-page-title { font-size: var(--rl-type-3xl); font-weight: 700; line-height: 1.1; letter-spacing: -0.015em; color: var(--clx-text-primary); overflow-wrap: anywhere; }
+        .rl-page-sub { font-size: var(--rl-type-base); color: var(--clx-text-muted); margin: 6px 0 24px; }
 
-        /* Tabs */
-        .rl-tabs { display: flex; gap: 2px; border-bottom: 2px solid var(--clx-border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
-        .rl-tab { white-space: nowrap; flex-shrink: 0; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: none; color: var(--clx-text-muted); border-bottom: 3px solid transparent; margin-bottom: -2px; font-family: inherit; transition: color 0.15s; }
-        .rl-tab:hover { color: var(--clx-text-primary); }
-        .rl-tab.active { color: var(--clx-accent); border-bottom-color: var(--clx-accent); }
+        /* Tabs: the current tab gets a Basalt bar (ink in dark) */
+        .rl-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--clx-border); margin-bottom: 20px; }
+        .rl-tab { min-height: 44px; padding: 0 16px; font-size: var(--rl-type-base); font-weight: 600; cursor: pointer; border: 0; border-radius: var(--rl-radius-ctl) var(--rl-radius-ctl) 0 0; background: none; color: var(--clx-text-muted); font-family: inherit; white-space: nowrap; }
+        .rl-tab:hover { color: var(--clx-text-primary); background: var(--clx-bg-hover); }
+        .rl-tab.active { color: var(--clx-text-primary); font-weight: 700; box-shadow: inset 0 -3px 0 var(--clx-text-primary); }
         .rl-panel { display: none; }
         .rl-panel.active { display: block; }
 
         /* Stats row */
-        .rl-stats-row { display: grid; grid-template-columns: repeat(auto-fill,minmax(140px,1fr)); gap: 10px; margin-bottom: 16px; }
-        .rl-stat-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: 8px; padding: 12px 14px; text-align: center; }
-        .rl-stat-num { font-size: 26px; font-weight: 800; color: var(--clx-accent); line-height: 1; }
-        .rl-stat-label { font-size: 11px; color: var(--clx-text-muted); margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+        .rl-stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .rl-stat-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: var(--rl-radius-card); padding: 14px 16px; }
+        .rl-stat-num { font-size: var(--rl-type-2xl); font-weight: 700; color: var(--clx-text-primary); line-height: 1.1; font-variant-numeric: tabular-nums; }
+        .rl-stat-label { font-size: var(--rl-type-sm); color: var(--clx-text-muted); margin-top: 4px; font-weight: 600; }
 
         /* Form card */
-        .rl-form-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
-        .rl-form-card-title { font-size: 13px; font-weight: 700; color: var(--clx-text-primary); margin-bottom: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .rl-form-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: var(--rl-radius-card); padding: 20px 24px 24px; margin-bottom: 16px; }
+        .rl-form-card-title { font-size: var(--rl-type-lg); font-weight: 700; line-height: 1.3; color: var(--clx-text-primary); margin-bottom: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+        .rl-form-card-title.split { justify-content: space-between; }
+        .rl-form-card-title h2 { font-size: inherit; font-weight: inherit; line-height: inherit; }
         .rl-title-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-        .rl-title-tools .rl-input { width: 200px; max-width: 100%; padding: 5px 8px; }
-        .rl-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .rl-title-tools .rl-input { width: 220px; max-width: 100%; }
+        .rl-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
         /* Lab form: responsive columns that wrap instead of squeezing the value / date-time inputs */
         .rl-form-grid.cols-3 { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
         .rl-form-grid.cols-3 .lab-dt-field { grid-column: span 2; }
         .rl-form-grid.cols-3 .lab-actions { grid-column: span 2; }
-        .rl-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .rl-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         /* Shift start / end / hours — the pair never splits; hours stays beside it */
-        .rl-shift-times { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(96px, 1fr) auto; gap: 8px; align-items: flex-end; }
+        .rl-shift-times { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(96px, 1fr) auto; gap: 12px; align-items: flex-end; }
         .rl-shift-times > div { min-width: 0; }
-        .bulk-times { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .rl-shift-times .rl-label { display: block; margin-bottom: 6px; }
+        .rl-calc { min-width: 56px; padding-bottom: 4px; text-align: center; }
+        .rl-calc-num { font-size: var(--rl-type-xl); font-weight: 700; line-height: 1.1; color: var(--clx-text-primary); font-variant-numeric: tabular-nums; }
+        .rl-calc-unit { font-size: var(--rl-type-xs); font-weight: 600; color: var(--clx-text-muted); }
+        .bulk-times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         .rl-field.full { grid-column: 1 / -1; }
-        .rl-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--clx-text-muted); }
+        .rl-label { font-size: var(--rl-type-base); font-weight: 600; color: var(--clx-text-primary); }
         .rl-input, .rl-select, .rl-textarea {
-            padding: 8px 10px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
+            min-height: 44px;
+            padding: 10px 12px;
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--rl-radius-ctl);
+            font-size: var(--rl-type-field);
             background: var(--clx-bg-surface);
             color: var(--clx-text-primary);
             font-family: inherit;
             width: 100%;
         }
-        .rl-input:focus, .rl-select:focus, .rl-textarea:focus { outline: none; border-color: var(--clx-accent); box-shadow: 0 0 0 2px var(--clx-accent-subtle); }
-        .rl-textarea { resize: vertical; }
+        .rl-input::placeholder, .rl-textarea::placeholder { color: var(--clx-text-muted); opacity: 1; }
+        .rl-textarea { resize: vertical; line-height: 1.5; }
+        .lab-range-note { font-size: var(--rl-type-sm); color: var(--clx-text-secondary); padding: 8px 12px; background: var(--clx-quiet); border-radius: var(--rl-radius-ctl); min-height: 36px; }
+        .rl-hint { font-size: var(--rl-type-sm); color: var(--clx-text-muted); margin: -4px 0 16px; }
+        .rl-hint a { color: var(--clx-link); text-decoration: underline; text-underline-offset: 0.15em; }
 
-        /* Skills checkboxes */
-        .skills-grid { display: flex; flex-wrap: wrap; gap: 5px; }
-        .skill-chip { display: flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--clx-border); border-radius: 16px; font-size: 11px; cursor: pointer; background: var(--clx-bg-surface); color: var(--clx-text-secondary); transition: all 0.15s; user-select: none; }
-        .skill-chip input { display: none; }
-        .skill-chip.checked { background: var(--clx-accent-subtle); border-color: var(--clx-accent); color: var(--clx-accent); font-weight: 600; }
+        /* Skill chips: the checkbox stays in the tab order, transparent over
+           the whole chip, so a chip is reachable and toggles with the keyboard */
+        .skills-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .skill-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 10px; border: 1px solid var(--clx-border-field); border-radius: 999px; font-size: var(--rl-type-sm); font-weight: 500; cursor: pointer; background: var(--clx-bg-surface); color: var(--clx-text-primary); user-select: none; }
+        .skill-chip::before { content: ''; flex: none; width: 14px; height: 14px; border: 2px solid var(--clx-border-field); border-radius: 50%; }
+        .skill-chip:hover { background: var(--clx-bg-hover); border-color: var(--clx-text-primary); }
+        .skill-chip input { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; border-radius: inherit; }
+        .skill-chip:has(input:focus-visible) { outline: 3px solid var(--clx-focus); outline-offset: 2px; }
+        .skill-chip.checked,
+        .skill-chip.checked:hover { background: var(--clx-text-primary); border-color: var(--clx-text-primary); color: var(--clx-bg-canvas); font-weight: 600; }
+        .skill-chip.checked::before { border: 0; border-radius: 0; background: currentColor; -webkit-mask: var(--rl-check) center / 14px 14px no-repeat; mask: var(--rl-check) center / 14px 14px no-repeat; }
 
         /* Buttons */
-        .rl-btn { padding: 9px 16px; font-size: 13px; font-weight: 600; border-radius: 6px; border: 1px solid var(--clx-border); background: var(--clx-bg-surface); color: var(--clx-text-primary); cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s; }
-        .rl-btn:hover { background: var(--clx-bg-surface-2); border-color: var(--clx-border-strong); }
+        .rl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; font-size: var(--rl-type-base); font-weight: 600; border-radius: var(--rl-radius-ctl); border: 1px solid var(--clx-border-field); background: var(--clx-bg-surface); color: var(--clx-text-primary); cursor: pointer; font-family: inherit; }
+        .rl-btn:hover { background: var(--clx-bg-hover); border-color: var(--clx-text-primary); }
         .rl-btn.primary { background: var(--clx-accent); color: var(--clx-accent-text); border-color: var(--clx-accent); }
-        .rl-btn:disabled { opacity: 0.6; cursor: default; }
-        .rl-icon-btn { background: none; border: none; cursor: pointer; color: var(--clx-text-muted); font-size: 14px; padding: 2px 6px; border-radius: 4px; }
-        .rl-icon-btn:hover { background: var(--clx-bg-surface-2); color: var(--clx-danger); }
         .rl-btn.primary:hover { background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
-        .rl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-        .lab-actions .rl-btn { padding: 8px 12px; white-space: nowrap; }
+        .rl-btn.grow { flex: 1 1 140px; }
+        .rl-btn:disabled { opacity: 0.6; cursor: default; }
+        .rl-icon-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; background: none; border: 0; cursor: pointer; color: var(--clx-text-muted); border-radius: var(--rl-radius-ctl); }
+        .rl-icon-btn:hover { background: var(--clx-danger-bg); color: var(--clx-danger); }
+        .rl-icon-btn .rl-ico { width: 18px; height: 18px; }
+        .rl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .lab-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+        .lab-actions .rl-btn { padding: 0 14px; white-space: nowrap; }
 
-        /* Log table */
-        .rl-table-wrap { overflow-x: auto; }
-        .rl-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .rl-table th { background: var(--clx-bg-surface-2); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--clx-text-muted); padding: 8px 10px; text-align: left; border-bottom: 2px solid var(--clx-border); white-space: nowrap; }
-        .rl-table td { padding: 8px 10px; border-bottom: 1px solid var(--clx-border); color: var(--clx-text-primary); vertical-align: middle; }
-        .rl-table tr:hover td { background: var(--clx-accent-subtle); }
-        .rl-table .skill-tag { display: inline-block; background: var(--clx-accent-subtle); color: var(--clx-accent); border-radius: 4px; padding: 1px 5px; font-size: 10px; font-weight: 600; margin: 1px; }
+        /* Tables: a framed, scrollable block; numbers right-aligned in
+           tabular figures. Header type, padding, zebra and hover are the
+           shared table rules. */
+        /* position: relative makes the wrap the containing block of the
+           visually hidden header text, so it scrolls with the table
+           instead of widening the page */
+        .rl-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--clx-border); border-radius: var(--rl-radius-ctl); }
+        .rl-table { width: 100%; border-collapse: collapse; }
+        .rl-table th { color: var(--clx-text-secondary); text-align: left; vertical-align: bottom; }
+        .rl-table td { color: var(--clx-text-primary); vertical-align: middle; }
+        .rl-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .rl-table .rl-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .rl-table td.rl-hrs { font-weight: 700; }
+        .rl-table td.rl-notes { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rl-table td.rl-del-cell, .rl-table th.rl-del-cell { width: 1%; text-align: right; }
+        .rl-table td.rl-empty { text-align: center; padding: 24px; color: var(--clx-text-muted); }
+        .rl-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; min-height: 24px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+        .rl-sort:hover { color: var(--clx-text-primary); }
+        .rl-sort .rl-ico { width: 14px; height: 14px; }
+        .rl-table .skill-tag { display: inline-block; background: var(--clx-quiet); color: var(--clx-quiet-text); border-radius: 999px; padding: 1px 8px; font-size: var(--rl-type-xs); font-weight: 600; margin: 1px; }
+        .rl-table tr.lab-out { background: var(--clx-danger-bg); }
+        .rl-table td.lab-val { font-size: var(--rl-type-base); font-weight: 700; }
+        .rl-table td.lab-range, .rl-table td.lab-when { color: var(--clx-text-secondary); }
+        .rl-table td.lab-trend { text-align: center; font-size: var(--rl-type-lg); font-weight: 700; }
+        .lab-trend-ico.better { color: var(--clx-success); }
+        .lab-trend-ico.worse { color: var(--clx-danger); }
+        .lab-trend-ico.same { color: var(--clx-text-muted); font-weight: 400; }
 
         /* Specialty bar chart */
-        .spec-bar-wrap { margin-top: 12px; }
-        .spec-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-        .spec-bar-label { width: 100px; font-size: 11px; color: var(--clx-text-secondary); flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-        .spec-bar-track { flex: 1; background: var(--clx-bg-surface-2); border-radius: 4px; height: 12px; overflow: hidden; }
-        .spec-bar-fill { height: 100%; background: var(--clx-accent); border-radius: 4px; transition: width 0.3s; }
-        .spec-bar-hours { font-size: 11px; color: var(--clx-text-muted); width: 42px; text-align: right; flex-shrink: 0; }
+        .spec-bar-wrap { margin-top: 4px; }
+        .spec-bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .spec-bar-label { width: 120px; font-size: var(--rl-type-sm); color: var(--clx-text-secondary); flex-shrink: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+        .spec-bar-track { flex: 1; background: var(--clx-bg-surface-3); border-radius: 999px; height: 10px; overflow: hidden; }
+        .spec-bar-fill { height: 100%; background: var(--clx-accent); border-radius: 999px; transition: width 0.3s; }
+        .spec-bar-hours { font-size: var(--rl-type-sm); color: var(--clx-text-secondary); width: 48px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
         /* Skills count */
-        .skills-count-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-        .skill-count-badge { background: var(--clx-bg-surface-2); border: 1px solid var(--clx-border); border-radius: 20px; padding: 4px 10px; font-size: 11px; color: var(--clx-text-secondary); }
-        .skill-count-badge strong { color: var(--clx-accent); }
+        .skills-count-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+        .skill-count-badge { background: var(--clx-quiet); color: var(--clx-quiet-text); border-radius: 999px; padding: 4px 12px; font-size: var(--rl-type-sm); }
+        .skill-count-badge strong { color: var(--clx-text-primary); font-variant-numeric: tabular-nums; }
 
         /* Checklist */
-        .checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-        .checklist-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: 10px; overflow: hidden; }
-        .checklist-card-hd { background: var(--clx-bg-surface-2); border-bottom: 1px solid var(--clx-border); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; }
-        .checklist-card-title { font-size: 13px; font-weight: 700; }
-        .checklist-progress-wrap { height: 6px; background: var(--clx-bg-surface-2); border-radius: 0; }
+        .checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+        .checklist-card { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: var(--rl-radius-card); overflow: hidden; }
+        .checklist-card-hd { background: var(--clx-bg-surface-2); border-bottom: 1px solid var(--clx-border); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .checklist-card-title { font-size: var(--rl-type-base); font-weight: 700; }
+        .checklist-card-count { font-size: var(--rl-type-sm); color: var(--clx-text-muted); font-variant-numeric: tabular-nums; }
+        .checklist-progress-wrap { height: 6px; background: var(--clx-bg-surface-3); border-radius: 0; }
         .checklist-progress-fill { height: 100%; background: var(--clx-accent); transition: width 0.3s; }
-        .checklist-progress-label { font-size: 11px; color: var(--clx-text-muted); padding: 4px 14px 6px; }
-        .checklist-items { padding: 8px 0; }
-        .checklist-item { display: flex; align-items: center; gap: 10px; padding: 6px 14px; }
-        .checklist-item:hover { background: var(--clx-accent-subtle); }
-        .checklist-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--clx-accent); cursor: pointer; flex-shrink: 0; }
-        .checklist-item label { font-size: 12px; color: var(--clx-text-primary); cursor: pointer; flex: 1; }
+        .checklist-progress-label { font-size: var(--rl-type-sm); color: var(--clx-text-muted); padding: 6px 16px; }
+        .checklist-items { padding: 4px 0 8px; }
+        .checklist-item { display: flex; align-items: center; gap: 12px; padding: 6px 16px; }
+        .checklist-item:hover { background: var(--clx-bg-hover); }
+        .checklist-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--clx-accent); cursor: pointer; flex-shrink: 0; }
+        .checklist-item label { font-size: var(--rl-type-base); color: var(--clx-text-primary); cursor: pointer; flex: 1; }
         .checklist-item.completed label { text-decoration: line-through; color: var(--clx-text-muted); }
+        .rl-note { padding: 20px; color: var(--clx-text-muted); }
+
+        /* Bulk add dialog (the overlay's display is toggled in JS) */
+        .bulk-dialog { background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: var(--rl-radius-card); width: 100%; max-width: 480px; padding: 20px 24px 24px; box-shadow: var(--clx-shadow-xl); }
+        .bulk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+        .bulk-head h3 { font-size: var(--rl-type-lg); font-weight: 700; color: var(--clx-text-primary); }
+        .bulk-close { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: none; border: 0; border-radius: var(--rl-radius-ctl); cursor: pointer; color: var(--clx-text-muted); }
+        .bulk-close:hover { background: var(--clx-bg-hover); color: var(--clx-text-primary); }
+        .bulk-close .rl-ico { width: 20px; height: 20px; }
+        .bulk-fields { display: flex; flex-direction: column; gap: 12px; }
+        .bulk-actions { display: flex; gap: 8px; margin-top: 16px; }
+        .bulk-actions .rl-btn.primary { flex: 1; }
 
         /* Lock screen: privacy overlay — the session stays signed in (same as /home/, /app/, /sbar/) */
         #lockScreenOverlay { display: none; position: fixed; inset: 0; background: var(--clx-chrome-bg, #23282B); z-index: 99999; align-items: center; justify-content: center; flex-direction: column; }
 
         /* Touch: 44px targets */
         @media (pointer: coarse) {
-            .rl-input, .rl-select, .rl-btn, .rl-tab, .rl-icon-btn { min-height: 44px; }
-            .rl-icon-btn { min-width: 44px; }
-            .skill-chip { min-height: 44px; padding: 6px 12px; font-size: 12px; }
+            .rl-icon-btn { min-width: 44px; min-height: 44px; }
+            .skill-chip { min-height: 44px; padding: 0 14px 0 12px; }
             .checklist-item { min-height: 44px; }
             .checklist-item input[type="checkbox"] { width: 20px; height: 20px; }
             .checklist-item label { padding: 8px 0; }
         }
 
+        @media (max-width: 899px) {
+            .rl-page { padding: 16px 8px 32px; }
+        }
+        @media (max-width: 700px) {
+            .rl-page-title { font-size: var(--rl-type-2xl); line-height: 1.15; }
+            /* Phones: 44px targets even where the browser reports a fine pointer */
+            .skill-chip { min-height: 44px; }
+            .rl-sort { min-width: 44px; min-height: 44px; }
+            .rl-icon-btn { min-width: 44px; min-height: 44px; }
+            .rl-form-card { padding: 16px; }
+        }
         @media (max-width: 600px) {
             .rl-form-grid { grid-template-columns: 1fr; }
         }
         @media (max-width: 480px) {
+            .rl-page { padding: 20px 0 32px; }
+            /* Three equal tabs that never scroll sideways */
+            .rl-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+            .rl-tab { padding: 6px 4px; font-size: var(--rl-type-sm); white-space: normal; line-height: 1.2; }
             .rl-form-grid.cols-3 { grid-template-columns: 1fr; }
             .rl-form-grid.cols-3 .lab-dt-field, .rl-form-grid.cols-3 .lab-actions { grid-column: 1 / -1; }
             .rl-title-tools { width: 100%; }
@@ -220,8 +312,8 @@
     <div id="alertBanner" style="display:none;position:fixed;top:0;left:0;right:0;background:#dc2626;color:white;padding:10px 20px;text-align:center;font-weight:600;font-size:13px;z-index:10000;"><span id="alertText"></span></div>
 
     <div class="rl-page">
-        <div class="rl-page-title">Clinical Rotation Log</div>
-        <div class="rl-page-sub">Track clinical hours, skills, and competencies across all rotations</div>
+        <h1 class="rl-page-title">Clinical Rotation Log</h1>
+        <p class="rl-page-sub">Track clinical hours, skills, and competencies across all rotations</p>
 
         <div class="rl-tabs" role="tablist">
             <button class="rl-tab active" onclick="showRlTab('log')" role="tab">Hour Log</button>
@@ -240,25 +332,25 @@
 
             <!-- Hours by specialty -->
             <div class="rl-form-card" id="specBarCard" style="display:none;">
-                <div class="rl-form-card-title">Hours by Specialty</div>
+                <h2 class="rl-form-card-title">Hours by Specialty</h2>
                 <div class="spec-bar-wrap" id="specBars"></div>
             </div>
 
             <!-- Add Entry Form -->
             <div class="rl-form-card" id="rlEntryCard">
-                <div class="rl-form-card-title">+ Add Rotation Entry</div>
+                <h2 class="rl-form-card-title">Add Rotation Entry</h2>
                 <div class="rl-form-grid">
                     <div class="rl-field">
                         <label class="rl-label" for="rlDate">Date</label>
-                        <input type="date" id="rlDate" class="rl-input">
+                        <input type="date" id="rlDate" class="rl-input clx-field-lg">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlFacility">Facility Name</label>
-                        <input type="text" id="rlFacility" class="rl-input" placeholder="e.g., Central Valley Medical Center">
+                        <input type="text" id="rlFacility" class="rl-input clx-field-lg" placeholder="e.g., Central Valley Medical Center">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlUnit">Unit / Floor</label>
-                        <select id="rlUnit" class="rl-select">
+                        <select id="rlUnit" class="rl-select clx-field-lg">
                             <option value="">Select…</option>
                             <option>Med-Surg</option>
                             <option>ICU</option>
@@ -279,11 +371,11 @@
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlUnitOther">Unit (if Other)</label>
-                        <input type="text" id="rlUnitOther" class="rl-input" placeholder="Specify unit…">
+                        <input type="text" id="rlUnitOther" class="rl-input clx-field-lg" placeholder="Specify unit…">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlShift">Shift</label>
-                        <select id="rlShift" class="rl-select" onchange="applyShiftPreset()">
+                        <select id="rlShift" class="rl-select clx-field-lg" onchange="applyShiftPreset()">
                             <option value="">Select…</option>
                             <option>Days (0700–1900)</option>
                             <option>Evenings (1500–2300)</option>
@@ -293,25 +385,25 @@
                     <div class="rl-field full rl-shift-times">
                         <div>
                             <label class="rl-label" for="rlShiftStart">Shift Start (24h)</label>
-                            <input type="text" id="rlShiftStart" class="rl-input" placeholder="e.g. 0700" maxlength="5" inputmode="numeric" oninput="calcShiftHours()">
+                            <input type="text" id="rlShiftStart" class="rl-input clx-field-lg" placeholder="e.g. 0700" maxlength="5" inputmode="numeric" oninput="calcShiftHours()">
                         </div>
                         <div>
                             <label class="rl-label" for="rlShiftEnd">Shift End (24h)</label>
-                            <input type="text" id="rlShiftEnd" class="rl-input" placeholder="e.g. 1900" maxlength="5" inputmode="numeric" oninput="calcShiftHours()">
+                            <input type="text" id="rlShiftEnd" class="rl-input clx-field-lg" placeholder="e.g. 1900" maxlength="5" inputmode="numeric" oninput="calcShiftHours()">
                         </div>
-                        <div style="text-align:center;padding-bottom:6px;min-width:52px;">
-                            <div id="rlCalcHours" style="font-size:20px;font-weight:800;color:var(--clx-accent);line-height:1;">—</div>
-                            <div style="font-size:10px;color:var(--clx-text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;">hrs</div>
+                        <div class="rl-calc">
+                            <div id="rlCalcHours" class="rl-calc-num">—</div>
+                            <div class="rl-calc-unit">hrs</div>
                         </div>
                         <input type="hidden" id="rlHours">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlPreceptor">Preceptor Name (optional)</label>
-                        <input type="text" id="rlPreceptor" class="rl-input" placeholder="e.g., Jane Wilson, RN">
+                        <input type="text" id="rlPreceptor" class="rl-input clx-field-lg" placeholder="e.g., Jane Wilson, RN">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="rlPopulation">Patient Population (optional)</label>
-                        <input type="text" id="rlPopulation" class="rl-input" placeholder="e.g., post-op cardiac, pediatric oncology">
+                        <input type="text" id="rlPopulation" class="rl-input clx-field-lg" placeholder="e.g., post-op cardiac, pediatric oncology">
                     </div>
                     <div class="rl-field full">
                         <label class="rl-label">Skills Performed (select all)</label>
@@ -340,26 +432,26 @@
                     </div>
                     <div class="rl-field full">
                         <label class="rl-label" for="rlSkillOther">Other Skills (free text)</label>
-                        <input type="text" id="rlSkillOther" class="rl-input" placeholder="List any additional skills performed…">
+                        <input type="text" id="rlSkillOther" class="rl-input clx-field-lg" placeholder="List any additional skills performed…">
                     </div>
                     <div class="rl-field full">
                         <label class="rl-label" for="rlNotes">Notes (optional)</label>
-                        <textarea id="rlNotes" class="rl-textarea" rows="2" placeholder="Clinical notes, learning points, observations…"></textarea>
+                        <textarea id="rlNotes" class="rl-textarea clx-field-lg" rows="2" placeholder="Clinical notes, learning points, observations…"></textarea>
                     </div>
                 </div>
                 <div class="rl-actions">
                     <button class="rl-btn primary" id="rlAddBtn" onclick="addRlEntry()">Add Entry</button>
-                    <button class="rl-btn" onclick="openBulkAddModal()">&#128203; Bulk Add</button>
+                    <button class="rl-btn" onclick="openBulkAddModal()">Bulk Add</button>
                     <button class="rl-btn" onclick="clearRlForm()">Clear</button>
                 </div>
             </div>
 
             <!-- Search & Log Table -->
             <div class="rl-form-card">
-                <div class="rl-form-card-title" style="justify-content:space-between;">
-                    <span>All Entries</span>
+                <div class="rl-form-card-title split">
+                    <h2>All Entries</h2>
                     <div class="rl-title-tools">
-                        <input type="text" id="rlSearch" class="rl-input" placeholder="Search entries…" aria-label="Search entries" oninput="renderRlTable()">
+                        <input type="text" id="rlSearch" class="rl-input clx-field-lg" placeholder="Search entries…" aria-label="Search entries" oninput="renderRlTable()">
                         <button class="rl-btn" onclick="exportRlCsv()">Export CSV</button>
                     </div>
                 </div>
@@ -367,19 +459,19 @@
                     <table class="rl-table">
                         <thead>
                             <tr>
-                                <th onclick="sortRlTable('date')" style="cursor:pointer;">Date &#8597;</th>
-                                <th onclick="sortRlTable('facility')" style="cursor:pointer;">Facility &#8597;</th>
+                                <th><button type="button" class="rl-sort" onclick="sortRlTable('date')">Date<svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
+                                <th><button type="button" class="rl-sort" onclick="sortRlTable('facility')">Facility<svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
                                 <th>Unit</th>
                                 <th>Start</th>
                                 <th>End</th>
-                                <th onclick="sortRlTable('hours')" style="cursor:pointer;">Hrs &#8597;</th>
+                                <th class="num"><button type="button" class="rl-sort" onclick="sortRlTable('hours')">Hrs<svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
                                 <th>Skills</th>
                                 <th>Notes</th>
-                                <th></th>
+                                <th class="rl-del-cell"><span class="clx-vh">Delete</span></th>
                             </tr>
                         </thead>
                         <tbody id="rlTableBody">
-                            <tr><td colspan="9" style="text-align:center;padding:20px;color:var(--clx-text-muted);">Loading…</td></tr>
+                            <tr><td colspan="9" class="rl-empty">Loading…</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -387,7 +479,7 @@
 
             <!-- Skills summary -->
             <div class="rl-form-card" id="skillsSummaryCard" style="display:none;">
-                <div class="rl-form-card-title">Skills Summary</div>
+                <h2 class="rl-form-card-title">Skills Summary</h2>
                 <div class="skills-count-wrap" id="skillsCountWrap"></div>
             </div>
         </div><!-- /rl-tab-log -->
@@ -401,11 +493,11 @@
         <div class="rl-panel" id="rl-tab-labs">
             <!-- Add Entry Form -->
             <div class="rl-form-card">
-                <div class="rl-form-card-title">&#129514; Add Lab Value</div>
+                <h2 class="rl-form-card-title">Add Lab Value</h2>
                 <div class="rl-form-grid cols-3">
                     <div class="rl-field">
                         <label class="rl-label" for="labName">Lab</label>
-                        <select id="labName" class="rl-select" onchange="updateLabNormalRange()">
+                        <select id="labName" class="rl-select clx-field-lg" onchange="updateLabNormalRange()">
                             <optgroup label="Basic Metabolic">
                                 <option value="Na">Na (Sodium)</option>
                                 <option value="K">K (Potassium)</option>
@@ -445,44 +537,44 @@
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="labCustomName">Custom Name (if Custom)</label>
-                        <input type="text" id="labCustomName" class="rl-input" placeholder="e.g. Ammonia">
+                        <input type="text" id="labCustomName" class="rl-input clx-field-lg" placeholder="e.g. Ammonia">
                     </div>
                     <div class="rl-field">
                         <label class="rl-label" for="labValue">Value</label>
-                        <input type="number" id="labValue" class="rl-input" step="any" placeholder="e.g. 3.8">
+                        <input type="number" id="labValue" class="rl-input clx-field-lg" step="any" placeholder="e.g. 3.8">
                     </div>
-                    <div style="grid-column:1/-1;">
-                        <div id="labNormalRange" style="font-size:12px;color:var(--clx-text-muted);padding:5px 8px;background:var(--clx-bg-surface-2);border-radius:5px;border:1px solid var(--clx-border);min-height:28px;">Normal range: Select a lab above</div>
+                    <div class="rl-field full">
+                        <div id="labNormalRange" class="lab-range-note">Normal range: Select a lab above</div>
                     </div>
                     <div class="rl-field lab-dt-field">
                         <label class="rl-label" for="labDateTime">Date / Time</label>
-                        <input type="datetime-local" id="labDateTime" class="rl-input">
+                        <input type="datetime-local" id="labDateTime" class="rl-input clx-field-lg">
                     </div>
-                    <div class="lab-actions" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;">
-                        <button class="rl-btn primary" onclick="addLabEntry()" style="flex:1 1 140px;justify-content:center;">Add Entry</button>
-                        <button class="rl-btn" onclick="exportLabCSV()" title="Export CSV">&#8595; CSV</button>
+                    <div class="lab-actions">
+                        <button class="rl-btn primary grow" onclick="addLabEntry()">Add Entry</button>
+                        <button class="rl-btn" onclick="exportLabCSV()">Export CSV</button>
                         <button class="rl-btn" onclick="clearAllLabs()" title="Clear all entries">Clear</button>
                     </div>
                 </div>
             </div>
             <!-- Lab Entries Table -->
             <div class="rl-form-card">
-                <div class="rl-form-card-title">&#128200; Lab Trend Table</div>
+                <h2 class="rl-form-card-title">Lab Trend Table</h2>
                 <div class="rl-table-wrap">
                     <table class="rl-table" id="labTrackerTable">
                         <thead>
                             <tr>
                                 <th>Lab</th>
-                                <th>Value</th>
+                                <th class="num">Value</th>
                                 <th>Normal Range</th>
                                 <th>Status</th>
                                 <th>Trend</th>
                                 <th>Date / Time</th>
-                                <th></th>
+                                <th class="rl-del-cell"><span class="clx-vh">Delete</span></th>
                             </tr>
                         </thead>
                         <tbody id="labTrackerBody">
-                            <tr><td colspan="7" style="text-align:center;color:var(--clx-text-muted);padding:24px;">No lab entries yet. Add one above.</td></tr>
+                            <tr><td colspan="7" class="rl-empty">No lab entries yet. Add one above.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -771,8 +863,8 @@
                 if (wrap && !document.getElementById('shiftPrefillHint')) {
                     const hint = document.createElement('div');
                     hint.id = 'shiftPrefillHint';
-                    hint.style.cssText = 'font-size:11px;color:var(--clx-text-muted);margin:-6px 0 12px 0;display:flex;align-items:center;gap:6px;';
-                    hint.innerHTML = '✨ Pre-filled from your last shift &mdash; <a href="#" style="color:var(--clx-accent);" onclick="event.preventDefault();clearRlForm();this.parentNode.remove();">reset all fields</a>';
+                    hint.className = 'rl-hint';
+                    hint.innerHTML = 'Pre-filled from your last shift &mdash; <a href="#" onclick="event.preventDefault();clearRlForm();this.parentNode.remove();">reset all fields</a>';
                     wrap.insertBefore(hint, wrap.querySelector('.rl-form-grid'));
                 }
             } catch (e) {}
@@ -830,7 +922,7 @@
                 return 0;
             });
             if (!filtered.length) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:var(--clx-text-muted);">' + (rlEntries.length ? 'No results match your search.' : 'No entries yet. Add your first rotation above.') + '</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="rl-empty">' + (rlEntries.length ? 'No results match your search.' : 'No entries yet. Add your first rotation above.') + '</td></tr>';
                 return;
             }
             tbody.innerHTML = filtered.map(e => {
@@ -839,12 +931,12 @@
                     '<td>' + escapeHtml(e.date) + '</td>' +
                     '<td>' + escapeHtml(e.facility) + '</td>' +
                     '<td>' + escapeHtml(e.unit) + '</td>' +
-                    '<td style="white-space:nowrap;font-variant-numeric:tabular-nums;">' + escapeHtml(e.shiftStart || '—') + '</td>' +
-                    '<td style="white-space:nowrap;font-variant-numeric:tabular-nums;">' + escapeHtml(e.shiftEnd || '—') + '</td>' +
-                    '<td style="font-weight:600;">' + escapeHtml(String(e.hours)) + '</td>' +
+                    '<td class="rl-time">' + escapeHtml(e.shiftStart || '—') + '</td>' +
+                    '<td class="rl-time">' + escapeHtml(e.shiftEnd || '—') + '</td>' +
+                    '<td class="num rl-hrs">' + escapeHtml(String(e.hours)) + '</td>' +
                     '<td>' + skillsHtml + '</td>' +
-                    '<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(e.notes) + '">' + escapeHtml(e.notes || '—') + '</td>' +
-                    '<td><button type="button" class="rl-icon-btn rl-del" data-id="' + escapeHtml(e._id) + '" title="Delete" aria-label="Delete entry">&#128465;</button></td>' +
+                    '<td class="rl-notes" title="' + escapeHtml(e.notes) + '">' + escapeHtml(e.notes || '—') + '</td>' +
+                    '<td class="rl-del-cell"><button type="button" class="rl-icon-btn rl-del" data-id="' + escapeHtml(e._id) + '" title="Delete" aria-label="Delete entry"><svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td>' +
                 '</tr>';
             }).join('');
         }
@@ -942,7 +1034,7 @@
 
         function renderChecklists() {
             if (!currentUid) {
-                document.getElementById('checklistGrid').innerHTML = '<div style="padding:20px;color:var(--clx-text-muted);">Sign in to use checklists.</div>';
+                document.getElementById('checklistGrid').innerHTML = '<div class="rl-note">Sign in to use checklists.</div>';
                 return;
             }
             // Load from Firebase then render
@@ -989,7 +1081,7 @@
                 return '<div class="checklist-card">' +
                     '<div class="checklist-card-hd">' +
                         '<div class="checklist-card-title">' + escapeHtml(specialty) + '</div>' +
-                        '<div class="checklist-card-count" style="font-size:11px;color:var(--clx-text-muted);">' + completed + '/' + items.length + '</div>' +
+                        '<div class="checklist-card-count">' + completed + '/' + items.length + '</div>' +
                     '</div>' +
                     '<div class="checklist-progress-wrap"><div class="checklist-progress-fill" style="width:' + pct + '%"></div></div>' +
                     '<div class="checklist-progress-label">' + pct + '% complete</div>' +
@@ -1182,7 +1274,7 @@
             const tbody = document.getElementById('labTrackerBody');
             if (!tbody) return;
             if (labEntries.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--clx-text-muted);padding:24px;">No lab entries yet. Add one above.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" class="rl-empty">No lab entries yet. Add one above.</td></tr>';
                 return;
             }
 
@@ -1196,13 +1288,13 @@
                 const status = getLabStatus(entry.name, entry.value);
 
                 let statusBadge = '';
-                let rowBg = '';
+                let rowCls = '';
                 if (status === 'high') {
                     statusBadge = '<span class="pill pill-danger">HIGH</span>';
-                    rowBg = 'background:var(--clx-danger-bg);';
+                    rowCls = 'lab-out';
                 } else if (status === 'low') {
                     statusBadge = '<span class="pill pill-danger">LOW</span>';
-                    rowBg = 'background:var(--clx-danger-bg);';
+                    rowCls = 'lab-out';
                 } else if (status === 'normal') {
                     statusBadge = '<span class="pill pill-success">NORMAL</span>';
                 } else {
@@ -1219,22 +1311,22 @@
                         : (norm.low !== null && v < norm.low) ? norm.low - v
                         : (norm.high !== null && v > norm.high) ? v - norm.high : 0;
                     const dNow = rangeDist(entry.value), dPrev = rangeDist(prevEntry.value);
-                    const arrowColor = dNow < dPrev ? 'var(--clx-success)' : dNow > dPrev ? 'var(--clx-danger)' : 'var(--clx-text-muted)';
-                    if (entry.value > prevEntry.value) arrow = '<span style="color:' + arrowColor + ';font-weight:700;">&#8593;</span>';
-                    else if (entry.value < prevEntry.value) arrow = '<span style="color:' + arrowColor + ';font-weight:700;">&#8595;</span>';
-                    else arrow = '<span style="color:var(--clx-text-muted);">&#8596;</span>';
+                    const trendCls = dNow < dPrev ? 'better' : dNow > dPrev ? 'worse' : 'same';
+                    if (entry.value > prevEntry.value) arrow = '<span class="lab-trend-ico ' + trendCls + '" aria-hidden="true">&#8593;</span><span class="clx-vh">Rising</span>';
+                    else if (entry.value < prevEntry.value) arrow = '<span class="lab-trend-ico ' + trendCls + '" aria-hidden="true">&#8595;</span><span class="clx-vh">Falling</span>';
+                    else arrow = '<span class="lab-trend-ico same" aria-hidden="true">&#8596;</span><span class="clx-vh">No change</span>';
                 }
 
                 const dateStr = entry.timestamp ? new Date(entry.timestamp).toLocaleString() : '—';
 
-                html += `<tr style="${rowBg}">
+                html += `<tr${rowCls ? ` class="${rowCls}"` : ''}>
                     <td><strong>${escapeHtml(entry.name)}</strong></td>
-                    <td style="font-size:15px;font-weight:700;">${escapeHtml(String(entry.value))}</td>
-                    <td style="font-size:12px;color:var(--clx-text-muted);">${escapeHtml(normalStr.trim())}</td>
+                    <td class="num lab-val">${escapeHtml(String(entry.value))}</td>
+                    <td class="lab-range">${escapeHtml(normalStr.trim())}</td>
                     <td>${statusBadge}</td>
-                    <td style="text-align:center;font-size:16px;">${arrow}</td>
-                    <td style="font-size:12px;color:var(--clx-text-secondary);">${escapeHtml(dateStr)}</td>
-                    <td><button type="button" class="rl-icon-btn lab-del" data-id="${escapeHtml(entry.id)}" title="Delete" aria-label="Delete lab entry">&#128465;</button></td>
+                    <td class="lab-trend">${arrow}</td>
+                    <td class="lab-when">${escapeHtml(dateStr)}</td>
+                    <td class="rl-del-cell"><button type="button" class="rl-icon-btn lab-del" data-id="${escapeHtml(entry.id)}" title="Delete" aria-label="Delete lab entry"><svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td>
                 </tr>`;
             });
             tbody.innerHTML = html;
@@ -1449,37 +1541,37 @@
 
     <!-- Bulk Add Modal -->
     <div id="bulkAddModal" onclick="if(event.target===this)closeBulkAddModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9000;align-items:center;justify-content:center;padding:16px;">
-        <div role="dialog" aria-modal="true" aria-labelledby="bulkAddTitle" style="background:var(--clx-bg-surface);border:1px solid var(--clx-border);border-radius:12px;width:100%;max-width:480px;padding:20px;box-shadow:var(--clx-shadow-xl);">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-                <h3 id="bulkAddTitle" style="font-size:16px;font-weight:700;color:var(--clx-text-primary);">&#128203; Bulk Add Entries</h3>
-                <button onclick="closeBulkAddModal()" aria-label="Close" style="background:none;border:none;cursor:pointer;font-size:20px;color:var(--clx-text-muted);line-height:1;">&times;</button>
+        <div role="dialog" aria-modal="true" aria-labelledby="bulkAddTitle" class="bulk-dialog">
+            <div class="bulk-head">
+                <h3 id="bulkAddTitle">Bulk Add Entries</h3>
+                <button type="button" class="bulk-close" onclick="closeBulkAddModal()" aria-label="Close"><svg class="rl-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
-            <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="bulk-fields">
                 <div>
                     <label class="rl-label" for="bulkFacility">Facility</label>
-                    <input id="bulkFacility" class="rl-input" type="text" placeholder="e.g. St. Charles Medical Center">
+                    <input id="bulkFacility" class="rl-input clx-field-lg" type="text" placeholder="e.g. St. Charles Medical Center">
                 </div>
                 <div>
                     <label class="rl-label" for="bulkUnit">Unit / Dept</label>
-                    <input id="bulkUnit" class="rl-input" type="text" placeholder="e.g. Med-Surg, ICU, SNF">
+                    <input id="bulkUnit" class="rl-input clx-field-lg" type="text" placeholder="e.g. Med-Surg, ICU, SNF">
                 </div>
                 <div class="bulk-times">
                     <div>
                         <label class="rl-label" for="bulkShiftStart">Shift Start (0600 or 06:00)</label>
-                        <input id="bulkShiftStart" class="rl-input" type="text" placeholder="e.g. 0600" maxlength="5">
+                        <input id="bulkShiftStart" class="rl-input clx-field-lg" type="text" placeholder="e.g. 0600" maxlength="5">
                     </div>
                     <div>
                         <label class="rl-label" for="bulkShiftEnd">Shift End (1430 or 14:30)</label>
-                        <input id="bulkShiftEnd" class="rl-input" type="text" placeholder="e.g. 1430" maxlength="5">
+                        <input id="bulkShiftEnd" class="rl-input clx-field-lg" type="text" placeholder="e.g. 1430" maxlength="5">
                     </div>
                 </div>
                 <div>
                     <label class="rl-label" for="bulkDates">Dates (one per line — MM/DD/YY or YYYY-MM-DD)</label>
-                    <textarea id="bulkDates" class="rl-textarea" rows="8" placeholder="10/28/25&#10;11/04/25&#10;11/18/25"></textarea>
+                    <textarea id="bulkDates" class="rl-textarea clx-field-lg" rows="8" placeholder="10/28/25&#10;11/04/25&#10;11/18/25"></textarea>
                 </div>
             </div>
-            <div style="display:flex;gap:8px;margin-top:14px;">
-                <button id="bulkAddSubmitBtn" class="rl-btn primary" onclick="submitBulkAdd()" style="flex:1;">Add Entries</button>
+            <div class="bulk-actions">
+                <button id="bulkAddSubmitBtn" class="rl-btn primary" onclick="submitBulkAdd()">Add Entries</button>
                 <button class="rl-btn" onclick="closeBulkAddModal()">Cancel</button>
             </div>
         </div>
