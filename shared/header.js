@@ -1200,3 +1200,35 @@ window.bsnPurgeLocalUserData = function () {
     resetTimers();
 })();
 // ===== END CLIENT ERROR CAPTURE =====
+
+// ===== SUPPORT LINE (voluntary Venmo tip) =====
+// A quiet "help keep this free" line at the bottom of each app page's main
+// column. Skipped where the page already links to Venmo (RN Notes footer, the
+// Home support card) and on Admin. Optional by design: never gate anything on it.
+(function () {
+    'use strict';
+    function addSupportLine() {
+        if (location.pathname.indexOf('/admin') === 0) return;
+        var main = document.querySelector('.clx-main');
+        if (!main || document.querySelector('a[href*="venmo.com"]')) return;
+        var p = document.createElement('p');
+        p.className = 'bsn-support-line';
+        p.appendChild(document.createTextNode('BendBSN is free and run by one person. '));
+        var a = document.createElement('a');
+        a.href = 'https://venmo.com/ChristianKSHolden';
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Chip in on Venmo';
+        var vh = document.createElement('span');
+        vh.className = 'clx-vh';
+        vh.textContent = ' (opens in a new tab)';
+        a.appendChild(vh);
+        p.appendChild(a);
+        main.appendChild(p);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', addSupportLine);
+    } else {
+        addSupportLine();
+    }
+})();
