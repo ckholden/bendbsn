@@ -241,6 +241,34 @@
             .home-start { padding: 20px 16px; }
             .home-start .home-btn { width: 100%; min-height: 48px; font-size: var(--home-type-field); }
         }
+        /* Format shortcuts: /app/?format=<type> opens RN Notes on that format */
+        .home-formats {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .home-format-link {
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 8px 14px;
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--home-radius-ctl);
+            background: var(--clx-bg-surface);
+            color: var(--clx-text-primary);
+            font-size: var(--home-type-sm);
+            font-weight: 600;
+            line-height: 1.2;
+            text-decoration: none;
+        }
+        .home-format-link:hover {
+            background: var(--clx-bg-hover);
+            color: var(--clx-text-primary);
+            text-decoration: none;
+            opacity: 1;
+        }
 
         /* ---- Lists inside cards (recent notes, quick reference) ---- */
         .home-list { list-style: none; }
@@ -301,6 +329,8 @@
             padding: 12px 0 8px;
             color: var(--clx-text-muted);
         }
+        /* Continue note: a draft with no patient ID */
+        .dash-note-none { font-weight: 400; color: var(--clx-text-muted); }
 
         /* ---- Quick reference (disclosure) ---- */
         .home-ref { padding-top: 8px; padding-bottom: 8px; }
@@ -798,8 +828,24 @@
 
                 <section class="home-card home-start" aria-labelledby="homeStartTitle">
                     <h2 class="home-card-title" id="homeStartTitle">New note</h2>
-                    <p class="home-start-text">Write a DAR, SOAP, head-to-toe or narrative note, or one of 6 other formats. You pick the format on the next screen.</p>
+                    <p class="home-start-text">Write a DAR, SOAP, head-to-toe or narrative note, or one of 6 other formats. Start one below, or pick the format on the next screen.</p>
                     <a class="home-btn home-btn-primary" href="/app/">Start a note</a>
+                    <ul class="home-formats" id="homeFormatLinks" role="list" aria-label="Start a note in a format">
+                        <li><a class="home-format-link" href="/app/?format=dar">DAR</a></li>
+                        <li><a class="home-format-link" href="/app/?format=soap">SOAP</a></li>
+                        <li><a class="home-format-link" href="/app/?format=h2t">Head-to-toe</a></li>
+                        <li><a class="home-format-link" href="/app/?format=narrative">Narrative</a></li>
+                        <li><a class="home-format-link" href="/app/?format=sbar">SBAR</a></li>
+                    </ul>
+                </section>
+
+                <!-- Unsaved RN Notes drafts on this device (this account only); hidden when none -->
+                <section class="home-card" id="homeContinue" aria-labelledby="homeContinueTitle" hidden>
+                    <div class="home-card-head">
+                        <h2 class="home-card-title" id="homeContinueTitle">Continue note</h2>
+                        <span class="home-card-meta">Unsaved, on this device</span>
+                    </div>
+                    <ul class="home-list" id="continueNotesList" role="list" aria-labelledby="homeContinueTitle"></ul>
                 </section>
 
                 <section class="home-card" aria-labelledby="homeRecentTitle">
@@ -1085,6 +1131,8 @@
 
                 // Load recent notes from Firebase (keyed by uid, not email)
                 loadRecentNotes(user.uid);
+                // Unsaved drafts on this device, for this account only
+                loadContinueNotes(user.uid);
                 startBanWatch();
             } else if (localStorage.getItem('bendbsn_auth') === 'true') {
                 // Firebase has no session (token revoked, storage cleared) but the
@@ -1404,7 +1452,7 @@
                 el.innerHTML = '<p class="dash-empty">No saved notes yet. Notes you save in RN Notes show up here.</p>';
                 return;
             }
-            el.innerHTML = '<ul class="home-list">' + docs.map(doc => {
+            el.innerHTML = '<ul class="home-list" role="list">' + docs.map(doc => {
                 const name = doc.patientName || doc.name || 'Unnamed note';
                 const rawType = String(doc.noteType || doc.type || '');
                 const type = HOME_NOTE_TYPE_LABELS[rawType.toLowerCase()] || rawType || 'Note';
@@ -1420,6 +1468,101 @@
         function escHtml(s) {
             return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         }
+
+        // ========== CONTINUE NOTE ==========
+        // RN Notes keeps one draft per account AND per format on this device:
+        // bendbsn_draft_u_{uid}_{type}, plus key + '_prev' (up to 3 earlier
+        // drafts, newest first, offered for 7 days). Read-only here. Only the
+        // signed-in account's keys are read, one entry per format: the draft
+        // RN Notes would offer for it (the main one, else the newest earlier
+        // one). Untagged legacy keys and other accounts' drafts are never read.
+        // Each link opens /app/?format=<type>&resume=1, which restores it.
+        const HOME_DRAFT_PREFIX = 'bendbsn_draft_u_';
+        const HOME_DRAFT_PREV_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+        // Values an untouched RN Notes form already holds (auto-filled date and
+        // time, default selects); like the app's baseline, they are not content.
+        const HOME_DRAFT_DEFAULTS = {
+            noteDate: null, noteTime: null,
+            vsO2Source: 'RA', bgTiming: 'Fasting', bgMethod: 'Fingerstick', bgInsulinRoute: 'SubQ', notifyMethod: 'Phone call'
+        };
+        function homeDraftText(v) {
+            return String(v).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').trim();
+        }
+        function homeDraftHasContent(p) {
+            const fields = p.fields || {};
+            const field = Object.keys(fields).some(id => {
+                const v = fields[id];
+                if (Object.prototype.hasOwnProperty.call(HOME_DRAFT_DEFAULTS, id)) {
+                    const d = HOME_DRAFT_DEFAULTS[id];
+                    if (d === null || v === d) return false;
+                }
+                // Legacy drafts stored untouched PHQ-9/GAD-7 selects as '0'
+                if (!p.quick && v === '0' && /^(phq|gad)\d$/.test(id)) return false;
+                if (typeof v === 'boolean') return v;
+                return v != null && homeDraftText(v) !== '';
+            });
+            return field ||
+                !!(p.quick && Object.values(p.quick).some(a => Array.isArray(a) && a.length > 0)) ||
+                (Array.isArray(p.dx) && p.dx.length > 0);
+        }
+        function homeDraftOk(p, uid, type) {
+            return !!(p && typeof p === 'object' && p.fields && typeof p.fields === 'object' &&
+                p.uid === uid && (!p.noteType || p.noteType === type) && homeDraftHasContent(p));
+        }
+        function readHomeDraft(uid, type) {
+            const key = HOME_DRAFT_PREFIX + uid + '_' + type;
+            let main = null, prev = null;
+            try { main = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { main = null; }
+            try { prev = JSON.parse(localStorage.getItem(key + '_prev') || 'null'); } catch (e) { prev = null; }
+            if (homeDraftOk(main, uid, type)) return main;
+            const earlier = (Array.isArray(prev) ? prev : (prev ? [prev] : []))
+                .filter(p => homeDraftOk(p, uid, type) && Date.now() - (p.timestamp || 0) < HOME_DRAFT_PREV_MAX_AGE)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            return earlier[0] || null;
+        }
+        function homeRelTime(ts) {
+            const min = Math.floor((Date.now() - ts) / 60000);
+            if (!(min >= 1)) return 'Just now';
+            if (min < 60) return min + ' min ago';
+            const h = Math.floor(min / 60);
+            if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+            const d = Math.floor(h / 24);
+            if (d === 1) return 'Yesterday';
+            if (d < 7) return d + ' days ago';
+            return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+        function loadContinueNotes(uid) {
+            const card = document.getElementById('homeContinue');
+            const list = document.getElementById('continueNotesList');
+            if (!card || !list) return;
+            const drafts = [];
+            if (uid) {
+                Object.keys(HOME_NOTE_TYPE_LABELS).forEach(type => {
+                    const p = readHomeDraft(uid, type);
+                    // A copy of a saved note is already in Recent notes
+                    if (p && !p.fromHistory) drafts.push({ type, p, ts: Number(p.timestamp) || 0 });
+                });
+            }
+            drafts.sort((a, b) => b.ts - a.ts);
+            if (!drafts.length) { list.innerHTML = ''; card.hidden = true; return; }
+            list.innerHTML = drafts.map(({ type, p, ts }) => {
+                const pid = String(p.fields.patientId || '').trim();
+                const when = ts ? homeRelTime(ts) : '';
+                const iso = ts ? new Date(ts).toISOString() : '';
+                // One line inside the link: the hidden words and the visible
+                // parts read as one phrase ("Continue DAR draft, Pt A, saved 5 min ago")
+                return '<li><a class="dash-note-item" href="/app/?format=' + encodeURIComponent(type) + '&amp;resume=1">' +
+                    '<span class="clx-vh">Continue </span><span class="dash-note-type">' + escHtml(HOME_NOTE_TYPE_LABELS[type]) + '</span>' +
+                    '<span class="clx-vh"> draft, </span><span class="dash-note-name' + (pid ? '' : ' dash-note-none') + '">' + escHtml(pid || 'No patient ID') + '</span>' +
+                    (when ? '<span class="clx-vh">, saved </span><span class="dash-note-date"><time datetime="' + escHtml(iso) + '">' + escHtml(when) + '</time></span>' : '') +
+                    '</a></li>';
+            }).join('');
+            card.hidden = false;
+        }
+        // Back from RN Notes (back/forward cache): the drafts may have changed
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted && auth.currentUser) loadContinueNotes(auth.currentUser.uid);
+        });
 
         // ========== COLLAPSIBLE HOME PANELS ==========
         const HOME_PANEL_KEY = 'bendbsn_home_panels';

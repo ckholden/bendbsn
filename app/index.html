@@ -4731,8 +4731,10 @@
             renderHistoryList(filtered);
         }
 
-        // Load a specific document into the form
-        function loadDocument(docId) {
+        // Load a specific document into the form.
+        // opts.skipConfirm: opened from a Home link (#doc=) onto an untouched
+        // screen, so there is nothing to confirm replacing.
+        function loadDocument(docId, opts) {
                 const doc = savedDocuments.find(d => d.id === docId);
                 if (!doc || !doc.content) {
                     showToast('Document not found.', 'error');
@@ -4740,7 +4742,7 @@
                 }
 
                 // Confirm before overwriting current form
-                showConfirmModal('Load Document', 'This will replace your current form data. Continue?', function() {
+                const proceed = function() {
                     try {
                 const content = doc.content;
                 const t = doc.noteType || 'dar';
@@ -4812,7 +4814,9 @@
                         console.error('Error loading document:', e);
                         showToast('Error loading document. Please try again.', 'error');
                     }
-                });
+                };
+                if (opts && opts.skipConfirm) proceed();
+                else showConfirmModal('Load Document', 'This will replace your current form data. Continue?', proceed);
         }
 
         // ===== INSTRUCTOR FEEDBACK =====
@@ -9592,6 +9596,109 @@
             const q = s.previousElementSibling;
             if (q && !s.getAttribute('aria-label')) s.setAttribute('aria-label', q.textContent.replace(/\s+/g, ' ').trim());
         });
+        // Links from Home, read once and then removed from the address bar
+        // (history.replaceState) so a reload does not open them again:
+        //   /app/?format=<type>           opens RN Notes on that format
+        //   /app/?format=<type>&resume=1  also restores that format's unsaved
+        //                                 draft, without the 'Unsaved draft' prompt
+        //   /app/#doc=<id>                loads that saved note from History
+        // Only a format RN Notes has is used; any other value is ignored.
+        const _noteLink = (function readNoteLink() {
+            const link = { format: '', resume: false, hasDoc: false, docId: '' };
+            let url;
+            try { url = new URL(location.href); } catch (e) { return link; }
+            const fmt = (url.searchParams.get('format') || '').toLowerCase();
+            if (fmt && Object.prototype.hasOwnProperty.call(NOTE_SECTIONS, fmt) &&
+                document.getElementById(fmt + 'Fields')) {
+                link.format = fmt;
+                link.resume = url.searchParams.get('resume') === '1';
+            }
+            const m = /^#doc=(.*)$/.exec(url.hash);
+            if (m) {
+                link.hasDoc = true;
+                try { link.docId = decodeURIComponent(m[1]); } catch (e) { link.docId = ''; }
+            }
+            if (url.searchParams.has('format') || url.searchParams.has('resume') || m) {
+                url.searchParams.delete('format');
+                url.searchParams.delete('resume');
+                if (m) url.hash = '';
+                try { history.replaceState(history.state, '', url.pathname + url.search + url.hash); } catch (e) {}
+            }
+            return link;
+        })();
+        // A saved note's link wins over a format link.
+        if (_noteLink.format && !_noteLink.hasDoc) currentNoteType = _noteLink.format;
+
+        // Runs fn once the page is ready: /shared/toast.js (loaded after this
+        // script) is there and the rich-text editors are attached.
+        function afterPageReady(fn) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () { setTimeout(fn, 0); });
+            } else {
+                setTimeout(fn, 0);
+            }
+        }
+
+        // ?format=<type>&resume=1 (Home "Continue note"): restores the draft
+        // loadDraft offers for that format, as its Restore button would, and
+        // the prompt for it is not shown.
+        function resumeLinkedDraft(type) {
+            const payload = _pendingDraft;
+            const ours = !!(payload && (!payload.noteType || payload.noteType === type));
+            if (ours) _draftOfferToken++;
+            afterPageReady(function () {
+                if (!ours) {
+                    if (typeof showToast === 'function') showToast('No unsaved ' + draftTypeLabel(type) + ' draft on this device.', 'info');
+                    return;
+                }
+                // Typed into or switched away before the page was ready
+                if (_pendingDraft !== payload || currentNoteType !== type) return;
+                removeEarlierDraft(type, payload.timestamp);
+                keepTypedNote(type);
+                _pendingDraft = null;
+                restoreDraftFields(payload);
+                _draftDirty = true;
+                saveDraft();
+            });
+        }
+
+        // #doc=<id> (Home "Recent notes"): once the account is known, reads
+        // that note from the account's own userDocuments and loads it with
+        // loadDocument, as the History list does. A missing note (or one that
+        // is not this account's) shows a toast and leaves the screen blank;
+        // the usual draft prompt then comes back.
+        function openLinkedDocument(docId) {
+            const fail = function (msg) {
+                afterPageReady(function () {
+                    if (typeof showToast === 'function') showToast(msg, 'error');
+                    if (!_draftDirty) loadDraft(currentNoteType);
+                });
+            };
+            // Push ids only; anything else can't be a saved note's key
+            if (!/^[A-Za-z0-9_-]{1,128}$/.test(docId)) { fail('That saved note was not found.'); return; }
+            let done = false, off = null;
+            off = auth.onAuthStateChanged(function (user) {
+                if (done || !user) return;
+                // Another account: the page reloads as that account
+                if (draftAccountChanged() || user.uid !== draftOwner()) return;
+                done = true;
+                if (typeof off === 'function') off();
+                database.ref('userDocuments/' + user.uid + '/' + docId).once('value').then(function (snap) {
+                    const doc = snap && snap.val();
+                    if (!doc || !doc.content) { fail('That saved note was not found in your account.'); return; }
+                    afterPageReady(function () {
+                        if (draftAccountChanged()) return;
+                        savedDocuments = savedDocuments.filter(d => d.id !== docId);
+                        savedDocuments.push(Object.assign({}, doc, { id: docId }));
+                        // Typing started first: loadDocument asks before replacing it
+                        loadDocument(docId, { skipConfirm: !_draftDirty });
+                    });
+                }).catch(function () {
+                    fail('That saved note could not be opened. Check your connection and try again.');
+                });
+            });
+        }
+
         setNoteType(currentNoteType);
         setupAutoSave();
         initNoteTime();
@@ -9602,6 +9709,14 @@
         draftOwner(); // fix the account this page's drafts belong to
         // The 'Unsaved draft' prompt itself waits for /shared/toast.js (see loadDraft)
         loadDraft(currentNoteType);
+        if (_noteLink.hasDoc) {
+            // No draft prompt over the note being opened; the offered draft
+            // stays pending, so a save still keeps it as an earlier draft.
+            _draftOfferToken++;
+            openLinkedDocument(_noteLink.docId);
+        } else if (_noteLink.format && _noteLink.resume) {
+            resumeLinkedDraft(_noteLink.format);
+        }
         startSessionHeartbeat();
 
         // R3-6: HIPAA inline tip — flags likely real names / honorifics in

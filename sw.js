@@ -1,6 +1,6 @@
 // BendBSN Service Worker
 // Version-based cache name for proper cache invalidation
-const CACHE_VERSION = 'v243';
+const CACHE_VERSION = 'v244';
 const CACHE_NAME = `bendbsn-${CACHE_VERSION}`;
 
 // Development mode - set to true to bypass all caching
@@ -184,6 +184,11 @@ self.addEventListener('fetch', (event) => {
 
     // For HTML pages, use NETWORK-FIRST strategy (ensures fresh content when online)
     if (shouldRevalidate(event.request.url) || event.request.mode === 'navigate') {
+        // Pages are static; a query (e.g. /app/?format=dar) is read by the page's
+        // own JS. Cache one copy per page, keyed without the query.
+        const pageUrl = new URL(event.request.url);
+        pageUrl.search = '';
+        const pageKey = pageUrl.href;
         event.respondWith(
             fetch(event.request)
                 .then((networkResponse) => {
@@ -191,14 +196,14 @@ self.addEventListener('fetch', (event) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseToCache = networkResponse.clone();
                         caches.open(CACHE_NAME).then(cache => {
-                            cache.put(event.request, responseToCache);
+                            cache.put(pageKey, responseToCache);
                         });
                     }
                     return networkResponse;
                 })
                 .catch(() => {
                     // Offline fallback - return cached version
-                    return caches.match(event.request).then(cachedResponse => {
+                    return caches.match(pageKey).then(cachedResponse => {
                         return cachedResponse || caches.match('/offline/');
                     }).then(r => r || offlineResponse());
                 })
