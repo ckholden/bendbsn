@@ -25,91 +25,122 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
+        /* =========================================================
+           CARE PLAN BUILDER, C High Desert (plan push 15)
+           Colours are --clx-* tokens from /shared/clinical-ui.css, so
+           both themes follow them. Type, radius and spacing are the
+           plan's section 7 scale, in rem so they follow the browser's
+           text size (15px UI text, 13px meta, 16px in fields so iOS
+           does not zoom). Fields carry .clx-field-lg to opt out of the
+           shared 13px field size.
+           ========================================================= */
+        :root {
+            --cp-type-xs:    0.75rem;    /* 12 */
+            --cp-type-sm:    0.8125rem;  /* 13 */
+            --cp-type-base:  0.9375rem;  /* 15: UI text */
+            --cp-type-field: 1rem;       /* 16: fields */
+            --cp-type-lg:    1.0625rem;  /* 17 */
+            --cp-type-2xl:   1.75rem;    /* 28: H1 on phones */
+            --cp-type-3xl:   2.5rem;     /* 40: H1 */
+            --cp-radius-ctl:  10px;      /* buttons and fields */
+            --cp-radius-card: 14px;
+        }
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 14px;
+            font-size: var(--cp-type-base);
+            line-height: 1.5;
             background: var(--clx-bg-canvas);
             color: var(--clx-text-primary);
             min-height: 100vh;
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            padding-bottom: 60px;
+        }
+        .cp-ico {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
 
         .cp-page {
+            width: 100%;
             max-width: 960px;
             margin: 0 auto;
-            padding: 16px;
+            padding: 24px 16px 48px;
             flex: 1;
         }
-        .cp-page-title { font-size: 20px; font-weight: 700; color: var(--clx-text-primary); }
-        .cp-page-sub { font-size: 13px; color: var(--clx-text-muted); margin-top: 2px; margin-bottom: 14px; }
+
+        /* ---- Page title: 40px, 28px on phones ---- */
+        .cp-head { border-bottom: 0; margin-bottom: 20px; padding-bottom: 0; }
+        .cp-head .clx-page-title {
+            font-size: var(--cp-type-3xl);
+            line-height: 1.1;
+            letter-spacing: -0.015em;
+            overflow-wrap: anywhere;
+        }
+        .cp-head .clx-page-subtitle {
+            font-size: var(--cp-type-base);
+            margin-top: 6px;
+        }
 
         /* Push the page below the fixed alert/FYI banners while they show */
         body.has-alert .site-header, body.has-fyi .site-header { margin-top: 50px; }
         body.has-alert.has-fyi .site-header { margin-top: 100px; }
 
-        /* Scenario card */
+        /* ---- Cards ---- */
         .cp-scenario-card {
             background: var(--clx-bg-surface);
             border: 1px solid var(--clx-border);
-            border-radius: 10px;
-            padding: 16px;
+            border-radius: var(--cp-radius-card);
+            padding: 20px;
             margin-bottom: 16px;
         }
         .cp-scenario-label {
-            font-size: 11px;
+            font-size: var(--cp-type-lg);
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--clx-text-muted);
-            margin-bottom: 6px;
-        }
-        .cp-scenario-input {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
-            background: var(--clx-bg-surface);
+            line-height: 1.3;
             color: var(--clx-text-primary);
-            font-family: inherit;
-            resize: vertical;
+            margin-bottom: 8px;
         }
-        .cp-scenario-input:focus {
-            outline: none;
-            border-color: var(--clx-accent);
-            box-shadow: 0 0 0 3px var(--clx-accent-subtle);
+        .cp-hint {
+            margin-top: 8px;
+            font-size: var(--cp-type-sm);
+            color: var(--clx-text-muted);
         }
 
-        /* NANDA Search */
-        .nanda-search-wrap {
-            position: relative;
-            margin-bottom: 12px;
-        }
-        .nanda-search {
+        /* ---- Fields ---- */
+        .cp-scenario-input,
+        .nanda-search,
+        .dx-input,
+        .dx-textarea {
             width: 100%;
-            padding: 10px 12px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
+            min-height: 44px;
+            font-size: var(--cp-type-field);
+            line-height: 1.5;
+            border-radius: var(--cp-radius-ctl);
             background: var(--clx-bg-surface);
             color: var(--clx-text-primary);
             font-family: inherit;
         }
-        .nanda-search:focus { outline: none; border-color: var(--clx-accent); }
+        .cp-scenario-input { resize: vertical; }
+        .dx-textarea { resize: vertical; min-height: 72px; }
+
+        /* ---- NANDA search ---- */
+        .nanda-search-wrap { position: relative; }
         .nanda-dropdown {
             position: absolute;
-            top: 100%;
+            top: calc(100% + 4px);
             left: 0;
             right: 0;
             background: var(--clx-bg-surface);
-            border: 1px solid var(--clx-border);
-            border-top: none;
-            border-radius: 0 0 8px 8px;
-            max-height: 240px;
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--cp-radius-ctl);
+            max-height: 280px;
             overflow-y: auto;
             z-index: 200;
             box-shadow: var(--clx-shadow-md);
@@ -117,41 +148,53 @@
         }
         .nanda-dropdown.open { display: block; }
         .nanda-option {
-            padding: 9px 12px;
+            padding: 10px 14px;
             cursor: pointer;
             border-bottom: 1px solid var(--clx-border);
-            font-size: 13px;
+            font-size: var(--cp-type-base);
         }
         .nanda-option:last-child { border-bottom: none; }
-        .nanda-option:hover, .nanda-option.active { background: var(--clx-accent-subtle); color: var(--clx-accent); }
-        .nanda-option-code { font-size: 10px; color: var(--clx-text-muted); margin-bottom: 1px; }
+        .nanda-option:hover, .nanda-option.active { background: var(--clx-bg-hover); }
+        .nanda-option.active { box-shadow: inset 4px 0 0 var(--clx-accent); }
+        .nanda-option-code { font-size: var(--cp-type-xs); color: var(--clx-text-muted); margin-bottom: 2px; }
         .nanda-option-label { font-weight: 600; color: var(--clx-text-primary); }
-        .nanda-option-domain { font-size: 11px; color: var(--clx-text-muted); }
+        .nanda-option-empty { color: var(--clx-text-muted); cursor: default; }
 
-        /* Diagnosis cards */
+        /* ---- Empty state: a Sage notice ---- */
+        .cp-empty {
+            padding: 20px;
+            margin-bottom: 16px;
+            text-align: center;
+            font-size: var(--cp-type-base);
+            color: var(--clx-quiet-text);
+            background: var(--clx-quiet);
+            border-radius: var(--cp-radius-card);
+        }
+
+        /* ---- Diagnosis cards ---- */
         .dx-card {
             background: var(--clx-bg-surface);
             border: 1px solid var(--clx-border);
-            border-radius: 10px;
-            margin-bottom: 14px;
+            border-radius: var(--cp-radius-card);
+            margin-bottom: 16px;
             overflow: hidden;
         }
         .dx-card-header {
             background: var(--clx-bg-surface-2);
             border-bottom: 1px solid var(--clx-border);
-            padding: 10px 14px;
+            padding: 12px 16px;
             display: flex;
             flex-wrap: wrap; /* long diagnosis + domain + controls wrap instead of squeezing the title */
             align-items: center;
-            gap: 8px 10px;
+            gap: 8px 12px;
         }
         .dx-priority-badge {
-            width: 26px;
-            height: 26px;
+            width: 28px;
+            height: 28px;
             border-radius: 50%;
             background: var(--clx-accent);
             color: var(--clx-accent-text);
-            font-size: 12px;
+            font-size: var(--cp-type-sm);
             font-weight: 700;
             display: flex;
             align-items: center;
@@ -161,149 +204,151 @@
         .dx-title {
             flex: 1 1 160px;
             min-width: 0;
-            font-size: 13px;
+            font-size: var(--cp-type-lg);
             font-weight: 700;
+            line-height: 1.3;
             color: var(--clx-text-primary);
         }
         .dx-domain-badge {
-            font-size: 10px;
-            padding: 2px 8px;
-            border-radius: 10px;
-            background: var(--clx-accent-subtle);
-            color: var(--clx-accent);
+            font-size: var(--cp-type-xs);
+            padding: 2px 10px;
+            border-radius: 999px;
+            background: var(--clx-quiet);
+            color: var(--clx-quiet-text);
             font-weight: 600;
         }
-        .dx-card-body { padding: 14px; }
-        .dx-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
-        .dx-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .dx-card-body { padding: 16px 20px 20px; }
+        .dx-code { font-size: var(--cp-type-sm); color: var(--clx-text-muted); margin-bottom: 12px; }
+        .dx-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+        .dx-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .dx-field.full { grid-column: 1 / -1; }
+        .dx-section { margin-top: 16px; }
         .dx-label {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--clx-text-muted);
+            font-size: var(--cp-type-sm);
+            font-weight: 600;
+            line-height: 1.35;
+            color: var(--clx-text-secondary);
         }
-        .dx-input, .dx-textarea {
-            padding: 8px 10px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
-            background: var(--clx-bg-surface);
-            color: var(--clx-text-primary);
-            font-family: inherit;
-            width: 100%;
-        }
-        .dx-input:focus, .dx-textarea:focus { outline: none; border-color: var(--clx-accent); box-shadow: 0 0 0 2px var(--clx-accent-subtle); }
-        .dx-textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
+        .dx-label-block { display: block; margin-bottom: 6px; }
+        .dx-section-title { font-size: var(--cp-type-base); font-weight: 700; color: var(--clx-text-primary); margin-bottom: 8px; }
 
-        /* Interventions */
+        /* ---- Interventions ---- */
         .intervention-row {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-            gap: 8px;
-            margin-bottom: 8px;
+            gap: 12px;
+            margin-bottom: 12px;
             align-items: start;
         }
         .intervention-row .dx-input, .intervention-row .dx-textarea { margin: 0; }
+
+        /* ---- Buttons ---- */
+        .cp-btn,
         .add-intervention-btn {
-            margin-top: 4px;
-            padding: 6px 12px;
-            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 18px;
+            font: inherit;
+            font-size: var(--cp-type-base);
             font-weight: 600;
-            border: 1px dashed var(--clx-border-strong);
-            border-radius: 6px;
-            background: none;
-            color: var(--clx-accent);
+            line-height: 1.2;
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--cp-radius-ctl);
             cursor: pointer;
-            font-family: inherit;
         }
-        .add-intervention-btn:hover { background: var(--clx-accent-subtle); }
+        .cp-btn:hover,
+        .add-intervention-btn:hover { background: var(--clx-bg-hover); }
+        .cp-btn.primary { background: var(--clx-accent); color: var(--clx-accent-text); border-color: var(--clx-accent); font-weight: 700; }
+        .cp-btn.primary:hover { background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
+        .add-intervention-btn { margin-top: 4px; color: var(--clx-link); }
 
-        /* Order buttons */
+        /* Icon buttons: move up / down, remove */
         .dx-order-btns { display: flex; gap: 4px; }
-        .order-btn {
+        .order-btn,
+        .del-dx-btn,
+        .plan-item-del {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            min-height: 36px;
+            padding: 0;
             background: none;
-            border: 1px solid var(--clx-border);
-            border-radius: 4px;
+            border: 1px solid transparent;
+            border-radius: var(--cp-radius-ctl);
             cursor: pointer;
-            font-size: 14px;
-            padding: 3px 7px;
-            color: var(--clx-text-muted);
+            color: var(--clx-text-secondary);
             font-family: inherit;
         }
-        .order-btn:hover { background: var(--clx-bg-surface-2); color: var(--clx-text-primary); }
-        .del-dx-btn {
-            background: none;
-            border: none;
-            cursor: pointer;
-            color: var(--clx-text-muted);
-            font-size: 16px;
-            padding: 3px;
-            border-radius: 4px;
-            font-family: inherit;
-        }
-        .del-dx-btn:hover { color: var(--clx-danger); background: var(--clx-danger-bg); }
+        .order-btn { border-color: var(--clx-border-field); background: var(--clx-bg-surface); }
+        .order-btn:hover { background: var(--clx-bg-hover); color: var(--clx-text-primary); }
+        .del-dx-btn:hover,
+        .plan-item-del:hover { color: var(--clx-danger); background: var(--clx-danger-bg); }
 
-        /* Action bar */
+        /* ---- Action bar ---- */
         .cp-actions {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             margin-bottom: 16px;
         }
-        .cp-btn {
-            padding: 9px 16px;
-            font-size: 13px;
-            font-weight: 600;
-            border-radius: 6px;
-            border: 1px solid var(--clx-border);
-            background: var(--clx-bg-surface);
-            color: var(--clx-text-primary);
-            cursor: pointer;
-            font-family: inherit;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: background 0.15s;
-        }
-        .cp-btn:hover { background: var(--clx-bg-surface-2); border-color: var(--clx-border-strong); }
-        .cp-btn.primary { background: var(--clx-accent); color: var(--clx-accent-text); border-color: var(--clx-accent); }
-        .cp-btn.primary:hover { background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
 
-        /* Saved plans list */
+        /* ---- Saved plans list ---- */
         .plan-item {
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 10px 14px;
+            gap: 8px;
+            padding: 4px 8px 4px 4px;
             border: 1px solid var(--clx-border);
-            border-radius: 8px;
+            border-radius: var(--cp-radius-card);
             margin-bottom: 8px;
             background: var(--clx-bg-surface);
+        }
+        .plan-item:hover { background: var(--clx-bg-hover); }
+        /* The row's open action is a real button, so it is reachable by keyboard */
+        .plan-item-open {
+            flex: 1;
+            min-width: 0;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 12px;
+            background: none;
+            border: 0;
+            border-radius: var(--cp-radius-ctl);
+            color: inherit;
+            font: inherit;
+            text-align: left;
             cursor: pointer;
-            transition: background 0.15s;
         }
-        .plan-item:hover { background: var(--clx-accent-subtle); border-color: var(--clx-accent); }
-        .plan-item-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
-        .plan-item-date { font-size: 11px; color: var(--clx-text-muted); white-space: nowrap; }
-        .plan-item-del {
-            background: none; border: none; cursor: pointer;
-            color: var(--clx-text-muted); font-size: 16px; padding: 4px;
-            border-radius: 4px; font-family: inherit;
-        }
-        .plan-item-del:hover { color: var(--clx-danger); background: var(--clx-danger-bg); }
+        .plan-item-title { flex: 1; min-width: 0; font-size: var(--cp-type-base); font-weight: 600; overflow-wrap: anywhere; }
+        .plan-item-count { color: var(--clx-text-muted); font-size: var(--cp-type-sm); font-weight: 400; }
+        .plan-item-date { font-size: var(--cp-type-sm); color: var(--clx-text-muted); white-space: nowrap; }
+        .cp-list-msg { padding: 20px; text-align: center; color: var(--clx-text-muted); }
 
-        /* Tabs */
-        .cp-tabs { display: flex; gap: 2px; border-bottom: 2px solid var(--clx-border); margin-bottom: 16px; }
+        /* ---- Tabs: Juniper underline on the active tab ---- */
+        .cp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--clx-border); margin-bottom: 20px; }
         .cp-tab {
-            padding: 9px 16px; font-size: 13px; font-weight: 600;
-            cursor: pointer; border: none; background: none;
-            color: var(--clx-text-muted); border-bottom: 3px solid transparent;
-            margin-bottom: -2px; font-family: inherit; transition: color 0.15s;
+            min-height: 44px;
+            padding: 0 16px;
+            font: inherit;
+            font-size: var(--cp-type-base);
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            background: none;
+            color: var(--clx-text-muted);
+            border-bottom: 3px solid transparent;
+            margin-bottom: -1px;
         }
         .cp-tab:hover { color: var(--clx-text-primary); }
-        .cp-tab.active { color: var(--clx-accent); border-bottom-color: var(--clx-accent); }
+        .cp-tab.active { color: var(--clx-text-primary); font-weight: 700; border-bottom-color: var(--clx-accent); }
         .cp-panel { display: none; }
         .cp-panel.active { display: block; }
 
@@ -319,19 +364,25 @@
             flex-direction: column;
         }
 
+        @media (max-width: 899px) {
+            .cp-page { padding: 16px 8px 32px; }
+        }
+        @media (max-width: 700px) {
+            .cp-head .clx-page-title { font-size: var(--cp-type-2xl); line-height: 1.15; }
+        }
         @media (max-width: 600px) {
             .dx-form-grid { grid-template-columns: 1fr; }
             .intervention-row { grid-template-columns: 1fr; }
         }
         @media (max-width: 480px) {
-            .cp-page { padding: 12px 16px; }
-            .dx-card-body { padding: 12px; }
-            .cp-actions .cp-btn { flex: 1 1 auto; justify-content: center; }
+            .cp-scenario-card { padding: 16px; }
+            .dx-card-body { padding: 16px; }
+            .cp-actions .cp-btn { flex: 1 1 auto; }
+            .cp-actions .cp-btn.primary { flex-basis: 100%; min-height: 48px; font-size: var(--cp-type-field); }
         }
         @media (pointer: coarse) {
-            .dx-input, .nanda-search, .cp-btn, .cp-tab, .add-intervention-btn { min-height: 44px; }
-            .nanda-option { padding: 12px; }
             .order-btn, .del-dx-btn, .plan-item-del { min-width: 44px; min-height: 44px; }
+            .nanda-option { padding: 12px 14px; }
         }
     </style>
 </head>
@@ -392,29 +443,31 @@
     <div id="fyiBanner" style="display:none;position:fixed;top:0;left:0;right:0;background:#d97706;color:#1a1a2e;padding:10px 20px;text-align:center;font-weight:600;font-size:13px;z-index:9999;"><span id="fyiText"></span></div>
 
     <div class="cp-page">
-        <div class="cp-page-title">Care Plan Builder</div>
-        <div class="cp-page-sub">Build NANDA-I based nursing care plans for clinical education scenarios</div>
-
-        <div class="cp-tabs" role="tablist">
-            <button class="cp-tab active" onclick="showCpTab('builder')" role="tab" aria-selected="true">Build Plan</button>
-            <button class="cp-tab" onclick="showCpTab('saved')" role="tab" aria-selected="false">Saved Plans</button>
+        <div class="clx-page-title-bar cp-head">
+            <h1 class="clx-page-title">Care Plan Builder</h1>
+            <p class="clx-page-subtitle">Build NANDA-I based nursing care plans for clinical education scenarios</p>
         </div>
 
-        <div class="cp-panel active" id="cp-tab-builder">
+        <div class="cp-tabs" role="tablist" aria-label="Care plan views">
+            <button type="button" class="cp-tab active" id="cpTabBtnBuilder" onclick="showCpTab('builder')" role="tab" aria-selected="true" aria-controls="cp-tab-builder">Build Plan</button>
+            <button type="button" class="cp-tab" id="cpTabBtnSaved" onclick="showCpTab('saved')" role="tab" aria-selected="false" aria-controls="cp-tab-saved">Saved Plans</button>
+        </div>
+
+        <div class="cp-panel active" id="cp-tab-builder" role="tabpanel" aria-labelledby="cpTabBtnBuilder">
             <!-- Scenario -->
             <div class="cp-scenario-card">
-                <div class="cp-scenario-label">Patient Scenario</div>
-                <textarea id="cpScenario" class="cp-scenario-input" rows="2" placeholder="Brief scenario: age, diagnosis, chief complaint (e.g., 72 y/o male admitted with acute CHF exacerbation, SOB, +3 pitting edema bilateral LE, weight gain 8 lbs in 3 days)"></textarea>
+                <div class="cp-scenario-label" id="cpScenarioLabel">Patient Scenario</div>
+                <textarea id="cpScenario" class="cp-scenario-input clx-field-lg" rows="2" aria-labelledby="cpScenarioLabel" placeholder="Brief scenario: age, diagnosis, chief complaint (e.g., 72 y/o male admitted with acute CHF exacerbation, SOB, +3 pitting edema bilateral LE, weight gain 8 lbs in 3 days)"></textarea>
             </div>
 
             <!-- Add Diagnosis -->
             <div class="cp-scenario-card">
-                <div class="cp-scenario-label">Add NANDA-I Nursing Diagnosis</div>
+                <div class="cp-scenario-label" id="nandaSearchLabel">Add NANDA-I Nursing Diagnosis</div>
                 <div class="nanda-search-wrap">
-                    <input type="text" id="nandaSearch" class="nanda-search" placeholder="Search NANDA diagnoses (e.g., pain, fluid, anxiety)…" autocomplete="off" oninput="filterNanda(this.value)" onfocus="filterNanda(this.value)" onkeydown="nandaKey(event)">
+                    <input type="text" id="nandaSearch" class="nanda-search clx-field-lg" aria-labelledby="nandaSearchLabel" aria-describedby="nandaSearchHint" placeholder="Search NANDA diagnoses (e.g., pain, fluid, anxiety)…" autocomplete="off" oninput="filterNanda(this.value)" onfocus="filterNanda(this.value)" onkeydown="nandaKey(event)">
                     <div class="nanda-dropdown" id="nandaDropdown"></div>
                 </div>
-                <div style="font-size:12px;color:var(--clx-text-muted);">Select from the list, or press Enter to add the top match (max 5 per plan)</div>
+                <div class="cp-hint" id="nandaSearchHint">Select from the list, or press Enter to add the top match (max 5 per plan)</div>
             </div>
 
             <!-- Diagnoses list -->
@@ -422,15 +475,15 @@
 
             <!-- Actions -->
             <div class="cp-actions">
-                <button class="cp-btn primary" onclick="saveCpToFirebase()">Save Care Plan</button>
-                <button class="cp-btn" onclick="exportCpDocx(this)">Export to Word</button>
-                <button class="cp-btn" onclick="clearCpForm()">Clear Form</button>
+                <button type="button" class="cp-btn primary" onclick="saveCpToFirebase()">Save Care Plan</button>
+                <button type="button" class="cp-btn" onclick="exportCpDocx(this)">Export to Word</button>
+                <button type="button" class="cp-btn" onclick="clearCpForm()">Clear Form</button>
             </div>
         </div><!-- /builder -->
 
-        <div class="cp-panel" id="cp-tab-saved">
+        <div class="cp-panel" id="cp-tab-saved" role="tabpanel" aria-labelledby="cpTabBtnSaved">
             <div id="cpSavedList">
-                <div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Loading saved plans…</div>
+                <div class="cp-list-msg">Loading saved plans…</div>
             </div>
         </div>
     </div><!-- /cp-page -->
@@ -515,6 +568,29 @@
             return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         }
 
+        // Icons for the card and list buttons (Lucide, ISC licence). The
+        // buttons keep their aria-label; the icon itself is hidden.
+        const CP_ICON = function (paths) { return '<svg class="cp-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + '</svg>'; };
+        const CP_ICON_UP = CP_ICON('<path d="m18 15-6-6-6 6"/>');
+        const CP_ICON_DOWN = CP_ICON('<path d="m6 9 6 6 6-6"/>');
+        const CP_ICON_TRASH = CP_ICON('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>');
+
+        // Tabs: Left/Right (and Home/End) move focus between the tabs;
+        // Enter or Space opens one, as on any button.
+        document.querySelector('.cp-tabs').addEventListener('keydown', function (e) {
+            const tabs = Array.from(this.querySelectorAll('[role="tab"]'));
+            const i = tabs.indexOf(document.activeElement);
+            if (i < 0) return;
+            let j = -1;
+            if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') j = 0;
+            else if (e.key === 'End') j = tabs.length - 1;
+            if (j < 0) return;
+            e.preventDefault();
+            tabs[j].focus();
+        });
+
         // NANDA-I diagnoses list
         const NANDA_LIST = [
             {code:'00132',label:'Acute Pain',domain:'Comfort'},
@@ -588,7 +664,7 @@
                 nandaSearchTimeout = null;
                 const filtered = nandaMatches(query);
                 if (!filtered.length) {
-                    dropdown.innerHTML = '<div class="nanda-option" style="color:var(--clx-text-muted);">No matches found</div>';
+                    dropdown.innerHTML = '<div class="nanda-option nanda-option-empty">No matches found</div>';
                 } else {
                     // Use a data attribute + delegated click instead of inline onclick.
                     // The previous code used JSON.stringify(JSON.stringify(n)) inside
@@ -678,15 +754,15 @@
         function renderDxCards(skipDraft) {
             if (skipDraft !== true) saveCpDraft(); // add / move / remove all re-render, so persist here (before the early return)
             const listEl = document.getElementById('dxList');
-            if (!dxCards.length) { listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);font-size:13px;border:1px dashed var(--clx-border);border-radius:8px;margin-bottom:12px;">No diagnoses added yet. Search for a NANDA-I diagnosis above.</div>'; return; }
+            if (!dxCards.length) { listEl.innerHTML = '<div class="cp-empty">No diagnoses added yet. Search for a NANDA-I diagnosis above.</div>'; return; }
             listEl.innerHTML = dxCards.map((dx, i) => buildDxCardHtml(dx, i)).join('');
         }
 
         function buildDxCardHtml(dx, i) {
             const interventionsHtml = dx.interventions.map((iv, j) =>
                 '<div class="intervention-row" id="iv-row-' + i + '-' + j + '">' +
-                '<div><div class="dx-label">Intervention ' + (j+1) + '</div><textarea class="dx-textarea" rows="2" placeholder="Nursing intervention…" oninput="updateInterventionText(' + i + ',' + j + ',this.value)">' + escapeHtml(iv.text) + '</textarea></div>' +
-                '<div><div class="dx-label">Rationale</div><textarea class="dx-textarea" rows="2" placeholder="Scientific rationale…" oninput="updateInterventionRationale(' + i + ',' + j + ',this.value)">' + escapeHtml(iv.rationale) + '</textarea></div>' +
+                '<div><label class="dx-label dx-label-block" for="dx-iv-' + i + '-' + j + '">Intervention ' + (j+1) + '</label><textarea id="dx-iv-' + i + '-' + j + '" class="dx-textarea clx-field-lg" rows="2" placeholder="Nursing intervention…" oninput="updateInterventionText(' + i + ',' + j + ',this.value)">' + escapeHtml(iv.text) + '</textarea></div>' +
+                '<div><label class="dx-label dx-label-block" for="dx-rat-' + i + '-' + j + '">Rationale</label><textarea id="dx-rat-' + i + '-' + j + '" class="dx-textarea clx-field-lg" rows="2" placeholder="Scientific rationale…" oninput="updateInterventionRationale(' + i + ',' + j + ',this.value)">' + escapeHtml(iv.rationale) + '</textarea></div>' +
                 '</div>'
             ).join('');
 
@@ -696,25 +772,25 @@
                     '<div class="dx-title">' + escapeHtml(dx.nanda.label) + '</div>' +
                     '<span class="dx-domain-badge">' + escapeHtml(dx.nanda.domain) + '</span>' +
                     '<div class="dx-order-btns">' +
-                        (i > 0 ? '<button class="order-btn" onclick="moveDx(' + i + ',-1)" title="Move up" aria-label="Move up">&#8593;</button>' : '') +
-                        (i < dxCards.length-1 ? '<button class="order-btn" onclick="moveDx(' + i + ',1)" title="Move down" aria-label="Move down">&#8595;</button>' : '') +
+                        (i > 0 ? '<button type="button" class="order-btn" onclick="moveDx(' + i + ',-1)" title="Move up" aria-label="Move up">' + CP_ICON_UP + '</button>' : '') +
+                        (i < dxCards.length-1 ? '<button type="button" class="order-btn" onclick="moveDx(' + i + ',1)" title="Move down" aria-label="Move down">' + CP_ICON_DOWN + '</button>' : '') +
                     '</div>' +
-                    '<button class="del-dx-btn" onclick="removeDx(' + i + ')" title="Remove diagnosis" aria-label="Remove diagnosis">&#128465;</button>' +
+                    '<button type="button" class="del-dx-btn" onclick="removeDx(' + i + ')" title="Remove diagnosis" aria-label="Remove diagnosis">' + CP_ICON_TRASH + '</button>' +
                 '</div>' +
                 '<div class="dx-card-body">' +
-                    '<div style="font-size:11px;color:var(--clx-text-muted);margin-bottom:8px;">Code: ' + escapeHtml(dx.nanda.code) + '</div>' +
+                    '<div class="dx-code">Code: ' + escapeHtml(dx.nanda.code) + '</div>' +
                     '<div class="dx-form-grid">' +
-                        '<div class="dx-field"><label class="dx-label">Related To (RT)</label><input type="text" class="dx-input" placeholder="e.g., decreased lung compliance, fluid overload" value="' + escapeHtml(dx.rt) + '" oninput="updateDxField(' + i + ',\'rt\',this.value)"></div>' +
-                        '<div class="dx-field"><label class="dx-label">As Evidenced By (AEB)</label><input type="text" class="dx-input" placeholder="e.g., crackles bilateral bases, SpO2 88%" value="' + escapeHtml(dx.aeb) + '" oninput="updateDxField(' + i + ',\'aeb\',this.value)"></div>' +
-                        '<div class="dx-field"><label class="dx-label">Short-Term Goal (measurable, time-bound)</label><input type="text" class="dx-input" placeholder="e.g., Patient will maintain SpO2 ≥92% within 4 hours" value="' + escapeHtml(dx.stGoal) + '" oninput="updateDxField(' + i + ',\'stGoal\',this.value)"></div>' +
-                        '<div class="dx-field"><label class="dx-label">Long-Term Goal</label><input type="text" class="dx-input" placeholder="e.g., Patient will demonstrate effective breathing technique by discharge" value="' + escapeHtml(dx.ltGoal) + '" oninput="updateDxField(' + i + ',\'ltGoal\',this.value)"></div>' +
+                        '<div class="dx-field"><label class="dx-label" for="dx-rt-' + i + '">Related To (RT)</label><input type="text" id="dx-rt-' + i + '" class="dx-input clx-field-lg" placeholder="e.g., decreased lung compliance, fluid overload" value="' + escapeHtml(dx.rt) + '" oninput="updateDxField(' + i + ',\'rt\',this.value)"></div>' +
+                        '<div class="dx-field"><label class="dx-label" for="dx-aeb-' + i + '">As Evidenced By (AEB)</label><input type="text" id="dx-aeb-' + i + '" class="dx-input clx-field-lg" placeholder="e.g., crackles bilateral bases, SpO2 88%" value="' + escapeHtml(dx.aeb) + '" oninput="updateDxField(' + i + ',\'aeb\',this.value)"></div>' +
+                        '<div class="dx-field"><label class="dx-label" for="dx-stGoal-' + i + '">Short-Term Goal (measurable, time-bound)</label><input type="text" id="dx-stGoal-' + i + '" class="dx-input clx-field-lg" placeholder="e.g., Patient will maintain SpO2 ≥92% within 4 hours" value="' + escapeHtml(dx.stGoal) + '" oninput="updateDxField(' + i + ',\'stGoal\',this.value)"></div>' +
+                        '<div class="dx-field"><label class="dx-label" for="dx-ltGoal-' + i + '">Long-Term Goal</label><input type="text" id="dx-ltGoal-' + i + '" class="dx-input clx-field-lg" placeholder="e.g., Patient will demonstrate effective breathing technique by discharge" value="' + escapeHtml(dx.ltGoal) + '" oninput="updateDxField(' + i + ',\'ltGoal\',this.value)"></div>' +
                     '</div>' +
-                    '<div style="margin-top:12px;">' +
-                        '<div class="dx-label" style="margin-bottom:8px;">Nursing Interventions & Rationale</div>' +
+                    '<div class="dx-section">' +
+                        '<div class="dx-section-title">Nursing Interventions & Rationale</div>' +
                         '<div id="iv-list-' + i + '">' + interventionsHtml + '</div>' +
-                        '<button class="add-intervention-btn" onclick="addIntervention(' + i + ')">+ Add Intervention</button>' +
+                        '<button type="button" class="add-intervention-btn" onclick="addIntervention(' + i + ')">+ Add Intervention</button>' +
                     '</div>' +
-                    '<div class="dx-field full" style="margin-top:12px;"><label class="dx-label">Evaluation</label><textarea class="dx-textarea" rows="2" placeholder="Outcome evaluation: Was the goal met? Partially met? Not met? Evidence?" oninput="updateDxField(' + i + ',\'evaluation\',this.value)">' + escapeHtml(dx.evaluation) + '</textarea></div>' +
+                    '<div class="dx-field full dx-section"><label class="dx-label" for="dx-evaluation-' + i + '">Evaluation</label><textarea id="dx-evaluation-' + i + '" class="dx-textarea clx-field-lg" rows="2" placeholder="Outcome evaluation: Was the goal met? Partially met? Not met? Evidence?" oninput="updateDxField(' + i + ',\'evaluation\',this.value)">' + escapeHtml(dx.evaluation) + '</textarea></div>' +
                 '</div>' +
             '</div>';
         }
@@ -797,25 +873,27 @@
         }
 
         function loadSavedCps() {
-            if (!currentUid) { document.getElementById('cpSavedList').innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Sign in to view saved plans.</div>'; return; }
+            if (!currentUid) { document.getElementById('cpSavedList').innerHTML = '<div class="cp-list-msg">Sign in to view saved plans.</div>'; return; }
             const el = document.getElementById('cpSavedList');
-            el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Loading…</div>';
+            el.innerHTML = '<div class="cp-list-msg">Loading…</div>';
             database.ref('carePlans/' + currentUid).orderByKey().limitToLast(50).once('value').then(snap => {
                 const val = snap.val();
-                if (!val) { el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">No saved plans yet.</div>'; return; }
+                if (!val) { el.innerHTML = '<div class="cp-list-msg">No saved plans yet.</div>'; return; }
                 const items = Object.entries(val).reverse();
                 el.innerHTML = items.map(([key, data]) => {
                     const date = new Date(parseInt(key)).toLocaleDateString();
                     const dxCount = (data.diagnoses || []).length;
                     const scenario = (data.scenario || '').substring(0, 80) + (data.scenario && data.scenario.length > 80 ? '…' : '');
                     return '<div class="plan-item" data-key="' + escapeHtml(key) + '">' +
-                        '<div class="plan-item-title">' + (scenario ? escapeHtml(scenario) : '(no scenario)') + ' <span style="color:var(--clx-text-muted);font-size:11px;">[' + dxCount + ' dx]</span></div>' +
-                        '<div class="plan-item-date">' + date + '</div>' +
-                        '<button type="button" class="plan-item-del" title="Delete" aria-label="Delete plan">&#128465;</button>' +
+                        '<button type="button" class="plan-item-open">' +
+                        '<span class="plan-item-title">' + (scenario ? escapeHtml(scenario) : '(no scenario)') + ' <span class="plan-item-count">[' + dxCount + ' dx]</span></span>' +
+                        '<span class="plan-item-date">' + date + '</span>' +
+                        '</button>' +
+                        '<button type="button" class="plan-item-del" title="Delete" aria-label="Delete plan">' + CP_ICON_TRASH + '</button>' +
                     '</div>';
                 }).join('');
             }).catch(e => {
-                el.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Error loading plans.</div>';
+                el.innerHTML = '<div class="cp-list-msg">Error loading plans.</div>';
                 showToast('Could not load plans: ' + (e && e.message ? e.message : e), 'error');
             });
         }

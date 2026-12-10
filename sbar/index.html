@@ -28,49 +28,133 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
+        /* =========================================================
+           SBAR HANDOFF, C High Desert (plan push 15)
+           Colours are --clx-* tokens from /shared/clinical-ui.css, so
+           both themes follow them. Type, radius and spacing are the
+           plan's section 7 scale, in rem so they follow the browser's
+           text size (15px UI text, 13px meta, 16px in fields so iOS
+           does not zoom). Fields carry .clx-field-lg to opt out of the
+           shared 13px field size.
+           The S, B, A and R tabs are a 4-step stepper: Juniper with a
+           check = has entries, Rabbitbrush = the step you are on (the
+           one place that colour is used), dashed ring = not started.
+           The Courier report block keeps its family and size.
+           ========================================================= */
+        :root {
+            --sb-type-xs:    0.75rem;    /* 12 */
+            --sb-type-sm:    0.8125rem;  /* 13 */
+            --sb-type-base:  0.9375rem;  /* 15: UI text */
+            --sb-type-field: 1rem;       /* 16: fields */
+            --sb-type-lg:    1.0625rem;  /* 17 */
+            --sb-type-xl:    1.3125rem;  /* 21 */
+            --sb-type-2xl:   1.75rem;    /* 28: H1 on phones */
+            --sb-type-3xl:   2.5rem;     /* 40: H1 */
+            --sb-radius-ctl:  10px;      /* buttons and fields */
+            --sb-radius-card: 14px;
+            --sb-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+        }
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 14px;
+            font-size: var(--sb-type-base);
+            line-height: 1.5;
             background: var(--clx-bg-canvas);
             color: var(--clx-text-primary);
             min-height: 100vh;
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            padding-bottom: 60px;
         }
 
-        /* ---- SBAR Tab Nav ---- */
+        /* ---- Tabs: the S-B-A-R stepper, then two plain tabs ---- */
+        /* Two rows: the four steps, then Report & Save and Previous Reports */
         .sbar-tabs {
             display: flex;
-            gap: 2px;
-            padding: 0 0 0 0;
-            border-bottom: 2px solid var(--clx-border);
-            background: var(--clx-bg-surface);
-            flex-shrink: 0;
-            overflow-x: auto;
-            scrollbar-width: none;
+            flex-wrap: wrap;
+            align-items: stretch;
+            gap: 4px;
+            border-bottom: 1px solid var(--clx-border);
+            margin-bottom: 20px;
         }
-        .sbar-tabs::-webkit-scrollbar { display: none; }
+        .sbar-steps-wrap { flex: 1 1 100%; min-width: 0; display: flex; }
         .sbar-tab {
-            padding: 10px 18px;
-            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 48px;
+            padding: 0 12px;
+            font: inherit;
+            font-size: var(--sb-type-base);
             font-weight: 600;
+            line-height: 1.2;
             cursor: pointer;
             border: none;
             background: none;
             color: var(--clx-text-muted);
             border-bottom: 3px solid transparent;
-            margin-bottom: -2px;
+            margin-bottom: -1px;
             white-space: nowrap;
-            font-family: inherit;
-            transition: color 0.15s, border-color 0.15s;
         }
         .sbar-tab:hover { color: var(--clx-text-primary); }
         .sbar-tab.active {
-            color: var(--clx-accent);
+            color: var(--clx-text-primary);
+            font-weight: 700;
             border-bottom-color: var(--clx-accent);
+        }
+
+        /* Stepper steps: badge + name, then a rule to the next badge
+           (Juniper once the step has entries) */
+        .sbar-step { position: relative; flex: 1 1 0; min-width: 0; justify-content: flex-start; padding: 0 8px; }
+        .sbar-step:not(:last-child)::after {
+            content: "";
+            flex: 1 1 auto;
+            min-width: 8px;
+            height: 2px;
+            background: var(--clx-border-field);
+            pointer-events: none;
+        }
+        .sbar-step.is-done:not(:last-child)::after { background: var(--clx-accent); }
+        .sbar-step-dot {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px dashed var(--clx-border-field);
+            background: var(--clx-bg-surface);
+            color: var(--clx-text-secondary);
+            font-size: var(--sb-type-sm);
+            font-weight: 700;
+        }
+        .sbar-step.is-done .sbar-step-dot {
+            border: 2px solid var(--clx-accent);
+            background: var(--clx-accent);
+            color: var(--clx-accent-text);
+            font-size: 0;
+        }
+        /* Check mark drawn as a mask so it takes the text colour */
+        .sbar-step.is-done .sbar-step-dot::after {
+            content: "";
+            width: 16px;
+            height: 16px;
+            background: currentColor;
+            -webkit-mask: var(--sb-check) center / contain no-repeat;
+            mask: var(--sb-check) center / contain no-repeat;
+        }
+        .sbar-step.active .sbar-step-dot,
+        .sbar-step.active.is-done .sbar-step-dot {
+            border: 2px solid var(--clx-current-edge);
+            background: var(--clx-current);
+            color: var(--clx-current-text);
+            font-size: var(--sb-type-sm);
+        }
+        .sbar-step.active.is-done .sbar-step-dot::after { content: none; }
+        .sbar-step-progress {
+            margin: -12px 0 16px;
+            font-size: var(--sb-type-sm);
+            color: var(--clx-text-muted);
         }
 
         /* ---- Tab Panels ---- */
@@ -81,16 +165,17 @@
         .sbar-section-header {
             display: flex;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 14px;
+            gap: 12px;
+            margin-bottom: 16px;
         }
+        .sbar-section-header-tight { margin-bottom: 8px; }
         .sbar-letter {
-            width: 32px;
-            height: 32px;
+            width: 36px;
+            height: 36px;
             border-radius: 50%;
             background: var(--clx-accent);
             color: var(--clx-accent-text);
-            font-size: 16px;
+            font-size: var(--sb-type-lg);
             font-weight: 700;
             display: flex;
             align-items: center;
@@ -98,99 +183,123 @@
             flex-shrink: 0;
         }
         .sbar-section-title {
-            font-size: 15px;
+            font-size: var(--sb-type-xl);
             font-weight: 700;
+            line-height: 1.25;
             color: var(--clx-text-primary);
         }
         .sbar-section-sub {
-            font-size: 12px;
+            font-size: var(--sb-type-sm);
             color: var(--clx-text-muted);
-            margin-top: 1px;
+            margin-top: 2px;
         }
+        .sbar-note {
+            font-size: var(--sb-type-sm);
+            color: var(--clx-text-muted);
+            margin-bottom: 12px;
+        }
+        .sbar-vitals-block { margin-bottom: 16px; }
+        .sbar-label-block { display: block; margin-bottom: 6px; }
 
         /* ---- Form grid ---- */
         .sbar-form-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 12px;
+            gap: 16px;
         }
-        .sbar-field { display: flex; flex-direction: column; gap: 4px; }
+        .sbar-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
         .sbar-field.full { grid-column: 1 / -1; }
         .sbar-label {
-            font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--clx-text-muted);
+            font-size: var(--sb-type-sm);
+            font-weight: 600;
+            line-height: 1.35;
+            color: var(--clx-text-secondary);
         }
         .sbar-input, .sbar-select, .sbar-textarea {
-            padding: 8px 10px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
+            min-height: 44px;
+            font-size: var(--sb-type-field);
+            line-height: 1.5;
+            border-radius: var(--sb-radius-ctl);
             background: var(--clx-bg-surface);
             color: var(--clx-text-primary);
             font-family: inherit;
             width: 100%;
-            transition: border-color 0.15s;
         }
-        .sbar-input:focus, .sbar-select:focus, .sbar-textarea:focus {
-            outline: none;
-            border-color: var(--clx-accent);
-            box-shadow: 0 0 0 3px var(--clx-accent-subtle);
-        }
-        .sbar-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+        .sbar-textarea { resize: vertical; min-height: 88px; }
 
-        /* ---- Checkbox group ---- */
+        /* ---- Checkbox chips ----
+           The box is visually hidden, not display:none, so the chips stay
+           in the Tab order and Space toggles them. */
         .checkbox-group {
             display: flex;
             flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 4px;
+            gap: 8px;
+            margin-top: 2px;
         }
         .checkbox-chip {
-            display: flex;
+            position: relative;
+            display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 4px 10px;
-            border: 1px solid var(--clx-border);
-            border-radius: 20px;
-            font-size: 12px;
+            gap: 6px;
+            min-height: 36px;
+            padding: 4px 14px;
+            border: 1px solid var(--clx-border-field);
+            border-radius: 999px;
+            font-size: var(--sb-type-sm);
+            font-weight: 600;
             cursor: pointer;
             background: var(--clx-bg-surface);
-            color: var(--clx-text-secondary);
-            transition: all 0.15s;
+            color: var(--clx-text-primary);
             user-select: none;
         }
-        .checkbox-chip input[type="checkbox"] { display: none; }
+        .checkbox-chip:hover { background: var(--clx-bg-hover); }
+        .checkbox-chip input[type="checkbox"] {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            clip-path: inset(50%);
+            opacity: 0;
+        }
+        .checkbox-chip:has(input:focus-visible) {
+            outline: 3px solid var(--clx-focus);
+            outline-offset: 2px;
+        }
+        /* Selected = Basalt fill with a check, as in RN Notes */
         .checkbox-chip.checked {
-            background: var(--clx-accent-subtle);
-            border-color: var(--clx-accent);
-            color: var(--clx-accent);
-            font-weight: 600;
+            background: var(--clx-text-primary);
+            border-color: var(--clx-text-primary);
+            color: var(--clx-bg-surface);
+        }
+        .checkbox-chip.checked::before {
+            content: "";
+            width: 14px;
+            height: 14px;
+            background: currentColor;
+            -webkit-mask: var(--sb-check) center / contain no-repeat;
+            mask: var(--sb-check) center / contain no-repeat;
         }
 
         /* ---- Vitals row ---- */
-        /* Wraps to as many 2-3 line rows as it needs; each cell fits its longest
+        /* Wraps to as many rows as it needs; each cell fits its longest
            normal value (BP 120/80, Temp 100.4) without clipping. */
         .vitals-row {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-            gap: 8px 10px;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 12px;
         }
-        .vitals-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .vitals-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
         .vitals-label {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--clx-text-muted);
+            font-size: var(--sb-type-sm);
+            font-weight: 600;
+            color: var(--clx-text-secondary);
         }
         .vitals-input {
-            padding: 6px 8px;
-            border: 1px solid var(--clx-border);
-            border-radius: 6px;
-            font-size: 13px;
+            min-height: 44px;
+            font-size: var(--sb-type-field);
+            border-radius: var(--sb-radius-ctl);
             background: var(--clx-bg-surface);
             color: var(--clx-text-primary);
             font-family: inherit;
@@ -202,13 +311,8 @@
         .vitals-input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
         .vitals-input[type="number"]::-webkit-inner-spin-button,
         .vitals-input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-        .vitals-input:focus {
-            outline: none;
-            border-color: var(--clx-accent);
-            box-shadow: 0 0 0 2px var(--clx-accent-subtle);
-        }
 
-        /* ---- Output area ---- */
+        /* ---- Output area: the Courier block is unchanged (plan section 5) ---- */
         .sbar-output {
             background: var(--clx-bg-surface-2);
             border: 1px solid var(--clx-border);
@@ -223,15 +327,42 @@
             margin-top: 14px;
         }
         .sbar-output-header {
-            font-size: 11px;
+            font-size: var(--sb-type-base);
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--clx-text-muted);
-            margin-bottom: 8px;
+            color: var(--clx-text-primary);
+            margin-top: 16px;
+            margin-bottom: -6px;
         }
 
-        /* ---- Action bar ---- */
+        /* ---- Sage notices ---- */
+        .edu-notice,
+        .sbar-notice {
+            background: var(--clx-quiet);
+            color: var(--clx-quiet-text);
+            border-radius: var(--sb-radius-ctl);
+            padding: 10px 14px;
+            font-size: var(--sb-type-sm);
+            font-weight: 600;
+        }
+        .sbar-notice {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 4px 12px;
+            margin-bottom: 16px;
+        }
+        .sbar-notice a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 24px;
+            padding: 0 4px;
+            color: var(--clx-quiet-text);
+            text-decoration: underline;
+            text-underline-offset: 0.15em;
+        }
+
+        /* ---- Buttons ---- */
         .sbar-actions {
             display: flex;
             flex-wrap: wrap;
@@ -239,105 +370,128 @@
             margin-top: 16px;
         }
         .sbar-btn {
-            padding: 9px 16px;
-            font-size: 13px;
-            font-weight: 600;
-            border-radius: 6px;
-            border: 1px solid var(--clx-border);
-            background: var(--clx-bg-surface);
-            color: var(--clx-text-primary);
-            cursor: pointer;
-            font-family: inherit;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            transition: background 0.15s, border-color 0.15s;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 18px;
+            font: inherit;
+            font-size: var(--sb-type-base);
+            font-weight: 600;
+            line-height: 1.2;
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--sb-radius-ctl);
+            cursor: pointer;
         }
-        .sbar-btn:hover { background: var(--clx-bg-surface-2); border-color: var(--clx-border-strong); }
-        .sbar-btn.primary { background: var(--clx-accent); color: var(--clx-accent-text); border-color: var(--clx-accent); }
+        .sbar-btn:hover { background: var(--clx-bg-hover); }
+        .sbar-btn.primary { background: var(--clx-accent); color: var(--clx-accent-text); border-color: var(--clx-accent); font-weight: 700; }
         .sbar-btn.primary:hover { background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
+        .sbar-btn-sm { min-height: 36px; padding: 0 14px; font-size: var(--sb-type-sm); }
 
         /* ---- Previous reports list ---- */
-        .report-list { margin-top: 16px; }
+        .sbar-list-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .sbar-list-count { font-size: var(--sb-type-sm); color: var(--clx-text-muted); }
+        .sbar-list-msg { padding: 20px; text-align: center; color: var(--clx-text-muted); }
+        .sbar-list-msg small { display: block; font-size: var(--sb-type-sm); }
         .report-item {
-            display: grid;
-            grid-template-columns: 1fr auto;
-            grid-template-areas: "title del" "meta del" "date del";
-            row-gap: 4px;
-            column-gap: 10px;
-            padding: 12px 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 4px 4px 4px 4px;
             border: 1px solid var(--clx-border);
-            border-radius: 8px;
+            border-radius: var(--sb-radius-card);
             margin-bottom: 8px;
             background: var(--clx-bg-surface);
-            cursor: pointer;
-            transition: background 0.15s, border-color 0.15s, transform 0.15s;
         }
-        .report-item:hover { background: var(--clx-accent-subtle); border-color: var(--clx-accent); transform: translateX(2px); }
-        .report-item-title { grid-area: title; font-size: 14px; font-weight: 600; color: var(--clx-text-primary); }
-        .report-item-meta { grid-area: meta; font-size: 12px; color: var(--clx-text-secondary); line-height: 1.4; }
-        .report-item-date { grid-area: date; font-size: 11px; color: var(--clx-text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .report-item:hover { background: var(--clx-bg-hover); }
+        /* The row's open action is a real button, so it is reachable by keyboard */
+        .report-item-open {
+            flex: 1;
+            min-width: 0;
+            display: grid;
+            row-gap: 4px;
+            padding: 8px 12px;
+            background: none;
+            border: 0;
+            border-radius: var(--sb-radius-ctl);
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+        .report-item-title { font-size: var(--sb-type-base); font-weight: 700; color: var(--clx-text-primary); overflow-wrap: anywhere; }
+        .report-item-meta { font-size: var(--sb-type-sm); color: var(--clx-text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+        .report-item-date { font-size: var(--sb-type-xs); color: var(--clx-text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .report-item-del {
-            grid-area: del;
-            align-self: start;
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            min-height: 36px;
             background: none;
             border: none;
             cursor: pointer;
-            color: var(--clx-text-muted);
-            font-size: 16px;
-            padding: 6px 8px;
-            border-radius: 4px;
+            color: var(--clx-text-secondary);
+            border-radius: var(--sb-radius-ctl);
             font-family: inherit;
         }
         .report-item-del:hover { color: var(--clx-danger); background: var(--clx-danger-bg); }
+        .sbar-ico {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
         .report-edit-pill, .report-text-pill {
             display: inline-block;
-            padding: 1px 7px;
+            padding: 1px 8px;
             border-radius: 999px;
-            font-size: 10px;
+            font-size: var(--sb-type-xs);
             font-weight: 700;
-            letter-spacing: 0.04em;
         }
-        .report-edit-pill { background: var(--clx-success-bg, #dcfce7); color: var(--clx-success-text, #166534); border: 1px solid var(--clx-success, #22c55e); }
-        .report-text-pill { background: var(--clx-bg-surface-2); color: var(--clx-text-muted); border: 1px solid var(--clx-border); }
+        .report-edit-pill { background: var(--clx-success-bg); color: var(--clx-success-text); }
+        .report-text-pill { background: var(--clx-bg-surface-3); color: var(--clx-text-secondary); }
 
         /* ---- Page layout ---- */
         .sbar-page {
+            width: 100%;
             max-width: 900px;
             margin: 0 auto;
-            padding: 16px;
+            padding: 24px 16px 48px;
             flex: 1;
         }
-        .sbar-page-header {
-            margin-bottom: 16px;
+        .sbar-head { border-bottom: 0; margin-bottom: 20px; padding-bottom: 0; }
+        .sbar-head .clx-page-title {
+            font-size: var(--sb-type-3xl);
+            line-height: 1.1;
+            letter-spacing: -0.015em;
+            overflow-wrap: anywhere;
         }
-        .sbar-page-title {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--clx-text-primary);
-        }
-        .sbar-page-sub {
-            font-size: 13px;
-            color: var(--clx-text-muted);
-            margin-top: 2px;
+        .sbar-head .clx-page-subtitle {
+            font-size: var(--sb-type-base);
+            margin-top: 6px;
         }
         .sbar-card {
             background: var(--clx-bg-surface);
             border: 1px solid var(--clx-border);
-            border-radius: 10px;
-            padding: 18px;
+            border-radius: var(--sb-radius-card);
+            padding: 20px;
             margin-bottom: 16px;
         }
-
-        .edu-notice {
-            background: var(--clx-warning-bg);
-            border: 1px solid var(--clx-warning);
-            border-radius: 6px;
-            padding: 8px 12px;
-            font-size: 12px;
-            color: var(--clx-warning-text);
-            margin-bottom: 14px;
-        }
+        .sbar-letter-done { background: var(--clx-success); }
 
         /* Push the page below the fixed alert/FYI banners while they show */
         body.has-alert .site-header, body.has-fyi .site-header { margin-top: 50px; }
@@ -355,19 +509,31 @@
             flex-direction: column;
         }
 
+        @media (max-width: 899px) {
+            .sbar-page { padding: 16px 8px 32px; }
+        }
+        /* Narrow: the steps show only their badge (the name stays in the
+           accessible name), the two other tabs move to a second row, and
+           the caption under the strip names the step you are on. */
+        @media (max-width: 700px) {
+            .sbar-head .clx-page-title { font-size: var(--sb-type-2xl); line-height: 1.15; }
+            .sbar-step { justify-content: center; padding: 0 4px; }
+            .sbar-step-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+            .sbar-step:not(:last-child)::after { position: absolute; top: 50%; left: calc(50% + 19px); width: calc(100% - 38px); margin-top: -1px; }
+            .sbar-tab-other { flex: 1 1 0; justify-content: center; }
+        }
         @media (max-width: 600px) {
             .sbar-form-grid { grid-template-columns: 1fr; }
         }
         @media (max-width: 480px) {
-            .sbar-page { padding: 12px 16px; }
-            .sbar-card { padding: 14px; }
+            .sbar-card { padding: 16px; }
             .vitals-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .sbar-actions .sbar-btn { flex: 1 1 auto; justify-content: center; }
+            .sbar-actions .sbar-btn { flex: 1 1 auto; }
         }
         @media (pointer: coarse) {
-            .sbar-input, .sbar-select, .vitals-input, .sbar-btn, .sbar-tab { min-height: 44px; }
-            .checkbox-chip { min-height: 44px; padding: 6px 12px; }
+            .checkbox-chip { min-height: 44px; }
             .report-item-del { min-width: 44px; min-height: 44px; }
+            .sbar-notice a { min-height: 44px; }
         }
     </style>
 </head>
@@ -429,26 +595,30 @@
     <div id="fyiBanner" style="display:none;position:fixed;top:0;left:0;right:0;background:#d97706;color:#1a1a2e;padding:10px 20px;text-align:center;font-weight:600;font-size:13px;z-index:9999;"><span id="fyiText"></span></div>
 
     <div class="sbar-page">
-        <div class="sbar-page-header">
-            <div class="sbar-page-title">SBAR Handoff Generator</div>
-            <div class="sbar-page-sub">Situation — Background — Assessment — Recommendation</div>
+        <div class="clx-page-title-bar sbar-head">
+            <h1 class="clx-page-title">SBAR Handoff Generator</h1>
+            <p class="clx-page-subtitle">Situation, background, assessment and recommendation, one step at a time</p>
         </div>
 
-        <!-- Tab Navigation -->
-        <div class="sbar-tabs" role="tablist">
-            <button class="sbar-tab active" onclick="showSbarTab('situation')" role="tab" aria-selected="true">S — Situation</button>
-            <button class="sbar-tab" onclick="showSbarTab('background')" role="tab" aria-selected="false">B — Background</button>
-            <button class="sbar-tab" onclick="showSbarTab('assessment')" role="tab" aria-selected="false">A — Assessment</button>
-            <button class="sbar-tab" onclick="showSbarTab('recommendation')" role="tab" aria-selected="false">R — Recommendation</button>
-            <button class="sbar-tab" onclick="showSbarTab('output')" role="tab" aria-selected="false">Report & Save</button>
-            <button class="sbar-tab" onclick="showSbarTab('history')" role="tab" aria-selected="false">Previous Reports</button>
+        <!-- Tab Navigation: the S, B, A, R steps (a stepper), then the report and history tabs.
+             showSbarTab() finds the tabs by their order, so keep these six in this order. -->
+        <div class="sbar-tabs" role="tablist" aria-label="SBAR steps and reports">
+            <div class="sbar-steps-wrap" role="presentation">
+                <button type="button" class="sbar-tab sbar-step active" id="sbarTabBtnSituation" data-step="situation" onclick="showSbarTab('situation')" role="tab" aria-selected="true" aria-controls="sbar-tab-situation"><span class="sbar-step-dot" aria-hidden="true">S</span><span class="sbar-step-name">Situation</span><span class="clx-vh sbar-step-state">, not started</span></button>
+                <button type="button" class="sbar-tab sbar-step" id="sbarTabBtnBackground" data-step="background" onclick="showSbarTab('background')" role="tab" aria-selected="false" aria-controls="sbar-tab-background"><span class="sbar-step-dot" aria-hidden="true">B</span><span class="sbar-step-name">Background</span><span class="clx-vh sbar-step-state">, not started</span></button>
+                <button type="button" class="sbar-tab sbar-step" id="sbarTabBtnAssessment" data-step="assessment" onclick="showSbarTab('assessment')" role="tab" aria-selected="false" aria-controls="sbar-tab-assessment"><span class="sbar-step-dot" aria-hidden="true">A</span><span class="sbar-step-name">Assessment</span><span class="clx-vh sbar-step-state">, not started</span></button>
+                <button type="button" class="sbar-tab sbar-step" id="sbarTabBtnRecommendation" data-step="recommendation" onclick="showSbarTab('recommendation')" role="tab" aria-selected="false" aria-controls="sbar-tab-recommendation"><span class="sbar-step-dot" aria-hidden="true">R</span><span class="sbar-step-name">Recommendation</span><span class="clx-vh sbar-step-state">, not started</span></button>
+            </div>
+            <button type="button" class="sbar-tab sbar-tab-other" id="sbarTabBtnOutput" onclick="showSbarTab('output')" role="tab" aria-selected="false" aria-controls="sbar-tab-output">Report & Save</button>
+            <button type="button" class="sbar-tab sbar-tab-other" id="sbarTabBtnHistory" onclick="showSbarTab('history')" role="tab" aria-selected="false" aria-controls="sbar-tab-history">Previous Reports</button>
         </div>
+        <p class="sbar-step-progress" id="sbarStepProgress">Step 1 of 4: Situation. Steps with entries: 0 of 4.</p>
 
         <!-- S — Situation -->
-        <div class="sbar-panel active" id="sbar-tab-situation">
+        <div class="sbar-panel active" id="sbar-tab-situation" role="tabpanel" aria-labelledby="sbarTabBtnSituation">
             <div class="sbar-card">
                 <div class="sbar-section-header">
-                    <div class="sbar-letter">S</div>
+                    <div class="sbar-letter" aria-hidden="true">S</div>
                     <div>
                         <div class="sbar-section-title">Situation</div>
                         <div class="sbar-section-sub">What is happening right now — identify yourself and the patient</div>
@@ -457,15 +627,15 @@
                 <div class="sbar-form-grid">
                     <div class="sbar-field">
                         <label class="sbar-label" for="sPatientName">Patient Name (fictional)</label>
-                        <input type="text" id="sPatientName" class="sbar-input" placeholder="e.g., John Smith">
+                        <input type="text" id="sPatientName" class="sbar-input clx-field-lg" placeholder="e.g., John Smith">
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sPatientAge">Age</label>
-                        <input type="number" id="sPatientAge" class="sbar-input" inputmode="numeric" placeholder="e.g., 68" min="0" max="130">
+                        <input type="number" id="sPatientAge" class="sbar-input clx-field-lg" inputmode="numeric" placeholder="e.g., 68" min="0" max="130">
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sPatientSex">Sex</label>
-                        <select id="sPatientSex" class="sbar-select">
+                        <select id="sPatientSex" class="sbar-select clx-field-lg">
                             <option value="">Select…</option>
                             <option>Male</option>
                             <option>Female</option>
@@ -473,19 +643,19 @@
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sRoom">Room / Bed</label>
-                        <input type="text" id="sRoom" class="sbar-input" placeholder="e.g., 214B">
+                        <input type="text" id="sRoom" class="sbar-input clx-field-lg" placeholder="e.g., 214B">
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sAttendingMd">Attending MD</label>
-                        <input type="text" id="sAttendingMd" class="sbar-input" placeholder="e.g., Dr. Rivera">
+                        <input type="text" id="sAttendingMd" class="sbar-input clx-field-lg" placeholder="e.g., Dr. Rivera">
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sAdmitDx">Admitting Diagnosis</label>
-                        <input type="text" id="sAdmitDx" class="sbar-input" placeholder="e.g., COPD exacerbation">
+                        <input type="text" id="sAdmitDx" class="sbar-input clx-field-lg" placeholder="e.g., COPD exacerbation">
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sHandoffReason">Reason for Handoff</label>
-                        <select id="sHandoffReason" class="sbar-select">
+                        <select id="sHandoffReason" class="sbar-select clx-field-lg">
                             <option value="">Select…</option>
                             <option>End of shift</option>
                             <option>Transfer to another unit</option>
@@ -497,7 +667,7 @@
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="sCodeStatus">Code Status</label>
-                        <select id="sCodeStatus" class="sbar-select">
+                        <select id="sCodeStatus" class="sbar-select clx-field-lg">
                             <option value="">Select…</option>
                             <option>Full Code</option>
                             <option>DNR (Do Not Resuscitate)</option>
@@ -508,20 +678,20 @@
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="sSitDetails">Current Situation (brief)</label>
-                        <textarea id="sSitDetails" class="sbar-textarea" placeholder="Describe what is happening right now in 1-2 sentences…" rows="3"></textarea>
+                        <textarea id="sSitDetails" class="sbar-textarea clx-field-lg" placeholder="Describe what is happening right now in 1-2 sentences…" rows="3"></textarea>
                     </div>
                 </div>
             </div>
             <div class="sbar-actions">
-                <button class="sbar-btn primary" onclick="showSbarTab('background')">Next: Background →</button>
+                <button type="button" class="sbar-btn primary" onclick="showSbarTab('background')">Next: Background</button>
             </div>
         </div>
 
         <!-- B — Background -->
-        <div class="sbar-panel" id="sbar-tab-background">
+        <div class="sbar-panel" id="sbar-tab-background" role="tabpanel" aria-labelledby="sbarTabBtnBackground">
             <div class="sbar-card">
                 <div class="sbar-section-header">
-                    <div class="sbar-letter">B</div>
+                    <div class="sbar-letter" aria-hidden="true">B</div>
                     <div>
                         <div class="sbar-section-title">Background</div>
                         <div class="sbar-section-sub">Relevant history, medications, and context</div>
@@ -530,7 +700,7 @@
                 <div class="sbar-form-grid">
                     <div class="sbar-field">
                         <label class="sbar-label" for="bAdmitDate">Admission Date</label>
-                        <input type="date" id="bAdmitDate" class="sbar-input">
+                        <input type="date" id="bAdmitDate" class="sbar-input clx-field-lg">
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label">Relevant PMH (select all that apply)</label>
@@ -554,54 +724,54 @@
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="bPmhOther">Additional PMH</label>
-                        <input type="text" id="bPmhOther" class="sbar-input" placeholder="e.g., prior MI 2019, appendectomy">
+                        <input type="text" id="bPmhOther" class="sbar-input clx-field-lg" placeholder="e.g., prior MI 2019, appendectomy">
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="bAllergies">Allergies</label>
-                        <input type="text" id="bAllergies" class="sbar-input" placeholder="e.g., PCN (rash), Sulfa (hives), NKDA">
+                        <input type="text" id="bAllergies" class="sbar-input clx-field-lg" placeholder="e.g., PCN (rash), Sulfa (hives), NKDA">
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="bMeds">Current Medications</label>
-                        <textarea id="bMeds" class="sbar-textarea" placeholder="List current medications, doses, routes, frequencies…" rows="4"></textarea>
+                        <textarea id="bMeds" class="sbar-textarea clx-field-lg" placeholder="List current medications, doses, routes, frequencies…" rows="4"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="bLabsImaging">Significant Lab / Imaging Findings</label>
-                        <textarea id="bLabsImaging" class="sbar-textarea" placeholder="e.g., Troponin 0.8 (trending up), CXR — bilateral infiltrates, WBC 14.2…" rows="3"></textarea>
+                        <textarea id="bLabsImaging" class="sbar-textarea clx-field-lg" placeholder="e.g., Troponin 0.8 (trending up), CXR — bilateral infiltrates, WBC 14.2…" rows="3"></textarea>
                     </div>
                 </div>
             </div>
             <div class="sbar-actions">
-                <button class="sbar-btn" onclick="showSbarTab('situation')">← Situation</button>
-                <button class="sbar-btn primary" onclick="showSbarTab('assessment')">Next: Assessment →</button>
+                <button type="button" class="sbar-btn" onclick="showSbarTab('situation')">Back to Situation</button>
+                <button type="button" class="sbar-btn primary" onclick="showSbarTab('assessment')">Next: Assessment</button>
             </div>
         </div>
 
         <!-- A — Assessment -->
-        <div class="sbar-panel" id="sbar-tab-assessment">
+        <div class="sbar-panel" id="sbar-tab-assessment" role="tabpanel" aria-labelledby="sbarTabBtnAssessment">
             <div class="sbar-card">
                 <div class="sbar-section-header">
-                    <div class="sbar-letter">A</div>
+                    <div class="sbar-letter" aria-hidden="true">A</div>
                     <div>
                         <div class="sbar-section-title">Assessment</div>
                         <div class="sbar-section-sub">Current clinical picture — what you observe and measure</div>
                     </div>
                 </div>
-                <p style="font-size:12px;color:var(--clx-text-muted);margin-bottom:12px;">Use observation language. Describe what you see and measure — not a diagnosis.</p>
-                <div style="margin-bottom:14px;">
-                    <div class="sbar-label" style="margin-bottom:6px;">Current Vitals</div>
-                    <div class="vitals-row">
-                        <div class="vitals-field"><span class="vitals-label">BP</span><input type="text" id="aVsBp" class="vitals-input" placeholder="120/80"></div>
-                        <div class="vitals-field"><span class="vitals-label">HR</span><input type="number" id="aVsHr" class="vitals-input" inputmode="numeric" placeholder="72" min="20" max="250"></div>
-                        <div class="vitals-field"><span class="vitals-label">RR</span><input type="number" id="aVsRr" class="vitals-input" inputmode="numeric" placeholder="16" min="4" max="60"></div>
-                        <div class="vitals-field"><span class="vitals-label">Temp °F</span><input type="number" id="aVsTemp" class="vitals-input" inputmode="decimal" placeholder="98.6" step="0.1" min="90" max="110"></div>
-                        <div class="vitals-field"><span class="vitals-label">SpO2 %</span><input type="number" id="aVsO2" class="vitals-input" inputmode="numeric" placeholder="98" min="50" max="100"></div>
-                        <div class="vitals-field"><span class="vitals-label">Pain 0-10</span><input type="number" id="aVsPain" class="vitals-input" inputmode="numeric" placeholder="3" min="0" max="10"></div>
+                <p class="sbar-note">Use observation language. Describe what you see and measure — not a diagnosis.</p>
+                <div class="sbar-vitals-block">
+                    <div class="sbar-label sbar-label-block" id="aVsHeading">Current Vitals</div>
+                    <div class="vitals-row" role="group" aria-labelledby="aVsHeading">
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblBp">BP</span><input aria-labelledby="aVsLblBp" type="text" id="aVsBp" class="vitals-input clx-field-lg" placeholder="120/80"></div>
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblHr">HR</span><input aria-labelledby="aVsLblHr" type="number" id="aVsHr" class="vitals-input clx-field-lg" inputmode="numeric" placeholder="72" min="20" max="250"></div>
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblRr">RR</span><input aria-labelledby="aVsLblRr" type="number" id="aVsRr" class="vitals-input clx-field-lg" inputmode="numeric" placeholder="16" min="4" max="60"></div>
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblTemp">Temp °F</span><input aria-labelledby="aVsLblTemp" type="number" id="aVsTemp" class="vitals-input clx-field-lg" inputmode="decimal" placeholder="98.6" step="0.1" min="90" max="110"></div>
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblO2">SpO2 %</span><input aria-labelledby="aVsLblO2" type="number" id="aVsO2" class="vitals-input clx-field-lg" inputmode="numeric" placeholder="98" min="50" max="100"></div>
+                        <div class="vitals-field"><span class="vitals-label" id="aVsLblPain">Pain 0-10</span><input aria-labelledby="aVsLblPain" type="number" id="aVsPain" class="vitals-input clx-field-lg" inputmode="numeric" placeholder="3" min="0" max="10"></div>
                     </div>
                 </div>
                 <div class="sbar-form-grid">
                     <div class="sbar-field">
                         <label class="sbar-label" for="aOverallStatus">Overall Status</label>
-                        <select id="aOverallStatus" class="sbar-select">
+                        <select id="aOverallStatus" class="sbar-select clx-field-lg">
                             <option value="">Select…</option>
                             <option>Stable</option>
                             <option>Unstable</option>
@@ -612,33 +782,33 @@
                     </div>
                     <div class="sbar-field">
                         <label class="sbar-label" for="aIvAccess">IV Access</label>
-                        <input type="text" id="aIvAccess" class="sbar-input" placeholder="e.g., 18g PIV L antecubital, patent">
+                        <input type="text" id="aIvAccess" class="sbar-input clx-field-lg" placeholder="e.g., 18g PIV L antecubital, patent">
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="aPrimaryConcern">Primary Concern Right Now</label>
-                        <input type="text" id="aPrimaryConcern" class="sbar-input" placeholder="e.g., Patient's O2 sat declining despite supplemental O2 at 4L NC">
+                        <input type="text" id="aPrimaryConcern" class="sbar-input clx-field-lg" placeholder="e.g., Patient's O2 sat declining despite supplemental O2 at 4L NC">
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="aActiveProblems">Active Problems List</label>
-                        <textarea id="aActiveProblems" class="sbar-textarea" placeholder="List active nursing and medical problems…" rows="3"></textarea>
+                        <textarea id="aActiveProblems" class="sbar-textarea clx-field-lg" placeholder="List active nursing and medical problems…" rows="3"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="aDrips">Current Drips / Infusions</label>
-                        <textarea id="aDrips" class="sbar-textarea" placeholder="e.g., NS 0.9% at 125 mL/hr, Heparin 800 units/hr per protocol…" rows="2"></textarea>
+                        <textarea id="aDrips" class="sbar-textarea clx-field-lg" placeholder="e.g., NS 0.9% at 125 mL/hr, Heparin 800 units/hr per protocol…" rows="2"></textarea>
                     </div>
                 </div>
             </div>
             <div class="sbar-actions">
-                <button class="sbar-btn" onclick="showSbarTab('background')">← Background</button>
-                <button class="sbar-btn primary" onclick="showSbarTab('recommendation')">Next: Recommendation →</button>
+                <button type="button" class="sbar-btn" onclick="showSbarTab('background')">Back to Background</button>
+                <button type="button" class="sbar-btn primary" onclick="showSbarTab('recommendation')">Next: Recommendation</button>
             </div>
         </div>
 
         <!-- R — Recommendation -->
-        <div class="sbar-panel" id="sbar-tab-recommendation">
+        <div class="sbar-panel" id="sbar-tab-recommendation" role="tabpanel" aria-labelledby="sbarTabBtnRecommendation">
             <div class="sbar-card">
                 <div class="sbar-section-header">
-                    <div class="sbar-letter">R</div>
+                    <div class="sbar-letter" aria-hidden="true">R</div>
                     <div>
                         <div class="sbar-section-title">Recommendation</div>
                         <div class="sbar-section-sub">What you need from the oncoming nurse or provider</div>
@@ -647,15 +817,15 @@
                 <div class="sbar-form-grid">
                     <div class="sbar-field full">
                         <label class="sbar-label" for="rAnticipatedOrders">Anticipated Orders / Interventions</label>
-                        <textarea id="rAnticipatedOrders" class="sbar-textarea" placeholder="e.g., Monitor SpO2 hourly, notify MD if < 92%…" rows="3"></textarea>
+                        <textarea id="rAnticipatedOrders" class="sbar-textarea clx-field-lg" placeholder="e.g., Monitor SpO2 hourly, notify MD if < 92%…" rows="3"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="rPendingResults">Pending Results to Follow Up</label>
-                        <textarea id="rPendingResults" class="sbar-textarea" placeholder="e.g., AM troponin due at 0600, CT chest results pending…" rows="2"></textarea>
+                        <textarea id="rPendingResults" class="sbar-textarea clx-field-lg" placeholder="e.g., AM troponin due at 0600, CT chest results pending…" rows="2"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="rTasksForOncoming">Tasks for Oncoming Nurse</label>
-                        <textarea id="rTasksForOncoming" class="sbar-textarea" placeholder="e.g., Wound dressing change due at 0800, PT consult to be scheduled…" rows="3"></textarea>
+                        <textarea id="rTasksForOncoming" class="sbar-textarea clx-field-lg" placeholder="e.g., Wound dressing change due at 0800, PT consult to be scheduled…" rows="3"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label">Safety Concerns (select all that apply)</label>
@@ -673,25 +843,25 @@
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="rFamilyNotes">Family / Communication Notes</label>
-                        <textarea id="rFamilyNotes" class="sbar-textarea" placeholder="e.g., Daughter (listed as HCP) has been updated. No visitors until 0800…" rows="2"></textarea>
+                        <textarea id="rFamilyNotes" class="sbar-textarea clx-field-lg" placeholder="e.g., Daughter (listed as HCP) has been updated. No visitors until 0800…" rows="2"></textarea>
                     </div>
                     <div class="sbar-field full">
                         <label class="sbar-label" for="rWatchFor">Anything Unusual to Watch For</label>
-                        <textarea id="rWatchFor" class="sbar-textarea" placeholder="e.g., Patient has been increasingly agitated overnight — may need reassessment for delirium…" rows="2"></textarea>
+                        <textarea id="rWatchFor" class="sbar-textarea clx-field-lg" placeholder="e.g., Patient has been increasingly agitated overnight — may need reassessment for delirium…" rows="2"></textarea>
                     </div>
                 </div>
             </div>
             <div class="sbar-actions">
-                <button class="sbar-btn" onclick="showSbarTab('assessment')">← Assessment</button>
-                <button class="sbar-btn primary" onclick="generateSbarReport()">Generate Report →</button>
+                <button type="button" class="sbar-btn" onclick="showSbarTab('assessment')">Back to Assessment</button>
+                <button type="button" class="sbar-btn primary" onclick="generateSbarReport()">Generate Report</button>
             </div>
         </div>
 
         <!-- Output / Report -->
-        <div class="sbar-panel" id="sbar-tab-output">
+        <div class="sbar-panel" id="sbar-tab-output" role="tabpanel" aria-labelledby="sbarTabBtnOutput">
             <div class="sbar-card">
-                <div class="sbar-section-header" style="margin-bottom:8px;">
-                    <div class="sbar-letter" style="background:var(--clx-success);">✓</div>
+                <div class="sbar-section-header sbar-section-header-tight">
+                    <div class="sbar-letter sbar-letter-done" aria-hidden="true">✓</div>
                     <div>
                         <div class="sbar-section-title">Generated SBAR Report</div>
                         <div class="sbar-section-sub">Review, copy, export, or save this handoff report</div>
@@ -701,27 +871,27 @@
                 <div class="sbar-output-header">SBAR Handoff Report</div>
                 <div class="sbar-output" id="sbarOutputText">Click "Generate Report" from the Recommendation tab to build your SBAR.</div>
                 <div class="sbar-actions">
-                    <button class="sbar-btn primary" onclick="generateSbarReport()">Regenerate</button>
-                    <button class="sbar-btn" onclick="copySbarToClipboard()">Copy to Clipboard</button>
-                    <button class="sbar-btn" onclick="exportSbarDocx(this)">Export to Word</button>
-                    <button class="sbar-btn" onclick="saveSbarToFirebase()">💾 Save to Account</button>
-                    <button class="sbar-btn" onclick="startNewSbarReport()">+ New SBAR</button>
+                    <button type="button" class="sbar-btn primary" onclick="generateSbarReport()">Regenerate</button>
+                    <button type="button" class="sbar-btn" onclick="copySbarToClipboard()">Copy to Clipboard</button>
+                    <button type="button" class="sbar-btn" onclick="exportSbarDocx(this)">Export to Word</button>
+                    <button type="button" class="sbar-btn" onclick="saveSbarToFirebase()">Save to Account</button>
+                    <button type="button" class="sbar-btn" onclick="startNewSbarReport()">+ New SBAR</button>
                 </div>
             </div>
         </div>
 
         <!-- History -->
-        <div class="sbar-panel" id="sbar-tab-history">
+        <div class="sbar-panel" id="sbar-tab-history" role="tabpanel" aria-labelledby="sbarTabBtnHistory">
             <div class="sbar-card">
-                <div class="sbar-section-header" style="margin-bottom:8px;">
-                    <div class="sbar-letter">H</div>
+                <div class="sbar-section-header sbar-section-header-tight">
+                    <div class="sbar-letter" aria-hidden="true">H</div>
                     <div>
                         <div class="sbar-section-title">Previous Reports</div>
                         <div class="sbar-section-sub">Saved SBAR handoffs from your account</div>
                     </div>
                 </div>
                 <div id="sbarHistoryList">
-                    <div style="text-align:center;padding:24px;color:var(--clx-text-muted);font-size:13px;">Loading reports…</div>
+                    <div class="sbar-list-msg">Loading reports…</div>
                 </div>
             </div>
         </div>
@@ -832,9 +1002,64 @@
                 strip.scrollTo({ left: strip.scrollLeft + tr.left - sr.left - (sr.width - tr.width) / 2, behavior: behavior });
                 if (sr.top < 0) window.scrollBy({ top: sr.top - 8, behavior: behavior });
             }
+            updateSbarSteps();
             if (tab === 'output') refreshSbarOutputIfForm();
             if (tab === 'history') loadSbarHistory();
         }
+
+        // Stepper: a step is "done" (Juniper, check mark) once any field or
+        // chip in its panel has an entry, in any order. The step you are on
+        // is the Rabbitbrush one. Reads the form only; stores nothing.
+        const SBAR_STEPS = ['situation', 'background', 'assessment', 'recommendation'];
+        const SBAR_STEP_NAMES = { situation: 'Situation', background: 'Background', assessment: 'Assessment', recommendation: 'Recommendation' };
+        function sbarStepHasEntries(step) {
+            const panel = document.getElementById('sbar-tab-' + step);
+            if (!panel) return false;
+            if (panel.querySelector('.checkbox-chip input:checked')) return true;
+            return Array.from(panel.querySelectorAll('.sbar-input, .sbar-select, .sbar-textarea, .vitals-input'))
+                .some(el => el.value && String(el.value).trim());
+        }
+        function updateSbarSteps() {
+            let done = 0, current = -1;
+            SBAR_STEPS.forEach((step, i) => {
+                const btn = document.querySelector('.sbar-step[data-step="' + step + '"]');
+                if (!btn) return;
+                const has = sbarStepHasEntries(step);
+                if (has) done++;
+                if (btn.classList.contains('active')) current = i;
+                btn.classList.toggle('is-done', has);
+                const st = btn.querySelector('.sbar-step-state');
+                if (st) st.textContent = has ? ', has entries' : ', not started';
+            });
+            const cap = document.getElementById('sbarStepProgress');
+            if (cap) {
+                cap.textContent = (current >= 0 ? 'Step ' + (current + 1) + ' of 4: ' + SBAR_STEP_NAMES[SBAR_STEPS[current]] + '. ' : '') +
+                    'Steps with entries: ' + done + ' of 4.';
+            }
+        }
+        let _sbarStepsRaf = 0;
+        function queueSbarSteps() {
+            if (_sbarStepsRaf) return;
+            _sbarStepsRaf = requestAnimationFrame(() => { _sbarStepsRaf = 0; updateSbarSteps(); });
+        }
+        document.addEventListener('input', e => { if (e.target.closest && e.target.closest('.sbar-page')) queueSbarSteps(); });
+        document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.sbar-page')) queueSbarSteps(); });
+
+        // Tabs: Left/Right (and Home/End) move focus between the six tabs;
+        // Enter or Space opens one, as on any button.
+        document.querySelector('.sbar-tabs').addEventListener('keydown', function (e) {
+            const tabs = Array.from(this.querySelectorAll('[role="tab"]'));
+            const i = tabs.indexOf(document.activeElement);
+            if (i < 0) return;
+            let j = -1;
+            if (e.key === 'ArrowRight') j = (i + 1) % tabs.length;
+            else if (e.key === 'ArrowLeft') j = (i - 1 + tabs.length) % tabs.length;
+            else if (e.key === 'Home') j = 0;
+            else if (e.key === 'End') j = tabs.length - 1;
+            if (j < 0) return;
+            e.preventDefault();
+            tabs[j].focus();
+        });
 
         // Collect checked values from a group
         function getCheckedValues(groupId) {
@@ -1142,6 +1367,7 @@
                 });
             }
         })();
+        updateSbarSteps();
 
         function saveSbarToFirebase() {
             if (!currentUid) { showToast('Sign in to save reports.', 'warning'); return; }
@@ -1197,40 +1423,42 @@
 
         function loadSbarHistory() {
             if (!currentUid) {
-                document.getElementById('sbarHistoryList').innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Sign in to view saved reports.</div>';
+                document.getElementById('sbarHistoryList').innerHTML = '<div class="sbar-list-msg">Sign in to view saved reports.</div>';
                 return;
             }
             const listEl = document.getElementById('sbarHistoryList');
-            listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Loading…</div>';
+            listEl.innerHTML = '<div class="sbar-list-msg">Loading…</div>';
             database.ref('sbarReports/' + currentUid).orderByKey().limitToLast(50).once('value').then(snap => {
                 const val = snap.val();
                 if (!val) {
-                    listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">' +
-                        'No saved reports yet.<br><span style="font-size:11px;">Build an SBAR, then click "Save to Account".</span></div>';
+                    listEl.innerHTML = '<div class="sbar-list-msg">' +
+                        'No saved reports yet.<small>Build an SBAR, then click "Save to Account".</small></div>';
                     return;
                 }
                 const items = Object.entries(val).reverse();
-                listEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-                    '<div style="font-size:11px;color:var(--clx-text-muted);text-transform:uppercase;letter-spacing:.04em;">' + items.length + ' report' + (items.length === 1 ? '' : 's') + '</div>' +
-                    '<button class="sbar-btn primary" onclick="startNewSbarReport()" style="padding:6px 14px;font-size:12px;">+ New SBAR</button>' +
+                listEl.innerHTML = '<div class="sbar-list-head">' +
+                    '<div class="sbar-list-count">' + items.length + ' report' + (items.length === 1 ? '' : 's') + '</div>' +
+                    '<button type="button" class="sbar-btn sbar-btn-sm primary" onclick="startNewSbarReport()">+ New SBAR</button>' +
                     '</div>' +
                     items.map(([key, data]) => {
                         const ts = parseInt(key);
                         const date = new Date(ts).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'});
                         const time = new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
                         const concernLine = data.primaryConcern
-                            ? '<div class="report-item-meta">' + escapeHtml(data.primaryConcern.slice(0, 100)) + (data.primaryConcern.length > 100 ? '…' : '') + '</div>'
+                            ? '<span class="report-item-meta">' + escapeHtml(data.primaryConcern.slice(0, 100)) + (data.primaryConcern.length > 100 ? '…' : '') + '</span>'
                             : '';
-                        const editable = data.formState ? '<span class="report-edit-pill" title="Editable on load">✎ Editable</span>' : '<span class="report-text-pill" title="Text-only — predates form-state save">📄 Text only</span>';
+                        const editable = data.formState ? '<span class="report-edit-pill" title="Editable on load">Editable</span>' : '<span class="report-text-pill" title="Text only: saved before reports kept the form">Text only</span>';
                         return '<div class="report-item" data-key="' + escapeHtml(key) + '">' +
-                            '<div class="report-item-title">' + escapeHtml(data.patientName || 'Untitled') + '</div>' +
+                            '<button type="button" class="report-item-open">' +
+                            '<span class="report-item-title">' + escapeHtml(data.patientName || 'Untitled') + '</span>' +
                             concernLine +
-                            '<div class="report-item-date">' + date + ' · ' + time + ' ' + editable + '</div>' +
-                            '<button type="button" class="report-item-del" title="Delete" aria-label="Delete report">&#128465;</button>' +
+                            '<span class="report-item-date"><span>' + date + '</span><span>' + time + '</span>' + editable + '</span>' +
+                            '</button>' +
+                            '<button type="button" class="report-item-del" title="Delete" aria-label="Delete report"><svg class="sbar-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>' +
                         '</div>';
                     }).join('');
             }).catch(e => {
-                listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--clx-text-muted);">Error loading reports.</div>';
+                listEl.innerHTML = '<div class="sbar-list-msg">Error loading reports.</div>';
                 showToast('Could not load reports: ' + (e && e.message ? e.message : e), 'error');
             });
         }
@@ -1340,15 +1568,16 @@
                     const sexEl = document.getElementById('sPatientSex');
                     if (ageEl && !ageEl.value && parsed.age) ageEl.value = parsed.age;
                     if (sexEl && !sexEl.value && parsed.sex) sexEl.value = parsed.sex;
+                    updateSbarSteps();
                     // Friendly hint above the form so the student knows where it came from
                     const sitTab = document.getElementById('sbar-tab-situation');
                     const card = sitTab && sitTab.querySelector('.sbar-card');
                     if (card && !document.getElementById('sbarPrefillHint')) {
                         const hint = document.createElement('div');
                         hint.id = 'sbarPrefillHint';
-                        hint.style.cssText = 'font-size:11px;color:var(--clx-text-muted);background:var(--clx-accent-subtle);border:1px solid var(--clx-accent);border-radius:6px;padding:6px 10px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;';
-                        hint.innerHTML = '<span>\u2728 Pre-filled patient info from your most recent RN Note</span>' +
-                            '<a href="#" style="color:var(--clx-accent);font-weight:600;" onclick="event.preventDefault();[\'sPatientName\',\'sPatientAge\',\'sPatientSex\'].forEach(function(id){var el=document.getElementById(id);if(el)el.value=\'\';});this.parentNode.remove();">clear</a>';
+                        hint.className = 'sbar-notice';
+                        hint.innerHTML = '<span>Pre-filled patient info from your most recent RN Note</span>' +
+                            '<a href="#" onclick="event.preventDefault();[\'sPatientName\',\'sPatientAge\',\'sPatientSex\'].forEach(function(id){var el=document.getElementById(id);if(el)el.value=\'\';});this.parentNode.remove();updateSbarSteps();">clear</a>';
                         card.insertBefore(hint, card.firstChild);
                     }
                 })
