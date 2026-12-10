@@ -1,6 +1,6 @@
 // BendBSN Service Worker
 // Version-based cache name for proper cache invalidation
-const CACHE_VERSION = 'v249';
+const CACHE_VERSION = 'v250';
 const CACHE_NAME = `bendbsn-${CACHE_VERSION}`;
 
 // Development mode - set to true to bypass all caching
@@ -190,7 +190,11 @@ self.addEventListener('fetch', (event) => {
         pageUrl.search = '';
         const pageKey = pageUrl.href;
         event.respondWith(
-            fetch(event.request)
+            // cache: 'no-cache' revalidates with the server (a 304 when nothing
+            // changed). GitHub Pages sends max-age=600, so a plain fetch served
+            // the previous deploy's page from the browser cache for up to 10
+            // minutes after every deploy (only Ctrl+Shift+R got the new one).
+            fetch(event.request, { cache: 'no-cache' })
                 .then((networkResponse) => {
                     // Cache successful responses for offline fallback
                     if (networkResponse && networkResponse.status === 200) {
@@ -219,7 +223,9 @@ self.addEventListener('fetch', (event) => {
                     return cachedResponse;
                 }
 
-                return fetch(event.request)
+                // Revalidated too, so a file first cached under this version is
+                // never the previous deploy's copy out of the browser cache.
+                return fetch(event.request, { cache: 'no-cache' })
                     .then((response) => {
                         if (!response || response.status !== 200 || response.type !== 'basic') {
                             return response;

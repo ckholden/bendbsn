@@ -4019,38 +4019,8 @@ Generated: ${new Date().toLocaleString()}`;
                             registration.update();
                         }, 5 * 60 * 1000);
 
-                        // Listen for service worker updates
-                        registration.addEventListener('updatefound', () => {
-                            const newWorker = registration.installing;
-                            if (!newWorker) return;
-
-                            newWorker.addEventListener('statechange', () => {
-                                // If new SW is waiting and there's an active controller, show update prompt
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    // showToast(msg, type, duration) has no action slot, so the old
-                                    // call's callback never ran. Use the action toast (as app/ does).
-                                    showToastAction({
-                                        title: 'Update available — tap to reload.',
-                                        type: 'info',
-                                        duration: 0,
-                                        actions: [{
-                                            label: 'Reload',
-                                            onClick: function() {
-                                                _swUserRequestedUpdate = true;
-                                                if (newWorker.state === 'installed') {
-                                                    // Still waiting: activate it; controllerchange reloads.
-                                                    newWorker.postMessage({ type: 'SKIP_WAITING' });
-                                                } else if (!_swRefreshing) {
-                                                    // Already activated on its own: just reload.
-                                                    _swRefreshing = true;
-                                                    window.location.reload();
-                                                }
-                                            }
-                                        }]
-                                    });
-                                }
-                            });
-                        });
+                        // No "Update available" prompt: sw.js installs a new version in the
+                        // background and takes over at once, so the next page load is the new one.
                     })
                     .catch(error => {
                         console.log('SW registration failed:', error);

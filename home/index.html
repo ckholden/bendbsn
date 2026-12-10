@@ -1350,34 +1350,8 @@
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').then(reg => {
                     setInterval(() => reg.update(), 5 * 60 * 1000);
-                    reg.addEventListener('updatefound', () => {
-                        const nw = reg.installing;
-                        if (!nw) return;
-                        nw.addEventListener('statechange', () => {
-                            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-                                showToastAction({
-                                    title: 'Update available — tap to reload.',
-                                    type: 'info',
-                                    duration: 0,
-                                    actions: [{
-                                        label: 'Reload',
-                                        onClick: function () {
-                                            _swReloadRequested = true;
-                                            nw.postMessage({ type: 'SKIP_WAITING' });
-                                            // sw.js skips waiting on install, so the new worker
-                                            // may already control this page: reload right away.
-                                            if (nw.state === 'activated' || nw.state === 'redundant' ||
-                                                navigator.serviceWorker.controller === nw) {
-                                                window.location.reload();
-                                            } else {
-                                                setTimeout(function () { if (_swReloadRequested) window.location.reload(); }, 3000);
-                                            }
-                                        }
-                                    }]
-                                });
-                            }
-                        });
-                    });
+                    // No "Update available" prompt: sw.js installs a new version in the
+                    // background and takes over at once, so the next page load is the new one.
                 }).catch(() => {});
             });
             // Only reload when the user chose 'Reload': a background update (or the

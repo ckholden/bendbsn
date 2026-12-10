@@ -594,6 +594,60 @@
         /* Footer links: a 24px target (WCAG 2.5.8) */
         body > footer a { display: inline-block; padding: 5px 0; }
 
+        /* Unsaved-draft bar: the offer to restore a stored draft, shown in the
+           note (it used to be a sticky toast that stacked with others). */
+        .draft-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 12px;
+            padding: 8px 8px 8px 12px;
+            background: var(--clx-accent-subtle);
+            border: 1px solid var(--clx-border);
+            border-left: 3px solid var(--clx-accent);
+            border-radius: 6px;
+            font-size: var(--rn-type-sm);
+            color: var(--clx-text-primary);
+            margin-bottom: 10px;
+        }
+        .draft-bar[hidden] { display: none; }
+        .draft-bar-text { flex: 1 1 220px; min-width: 0; }
+        .draft-bar-title { font-weight: 600; margin-right: 6px; }
+        .draft-bar-meta { color: var(--clx-text-secondary); font-size: var(--rn-type-xs); }
+        .draft-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+        .draft-bar-btn {
+            min-height: 32px;
+            padding: 0 12px;
+            font: inherit;
+            font-size: var(--rn-type-xs);
+            font-weight: 600;
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border);
+            border-radius: var(--clx-radius-sm, 6px);
+            cursor: pointer;
+        }
+        .draft-bar-btn.is-primary {
+            color: var(--clx-accent-text, #fff);
+            background: var(--clx-accent);
+            border-color: var(--clx-accent);
+        }
+        .draft-bar-btn:hover { border-color: var(--clx-border-strong, var(--clx-border)); }
+        .draft-bar-btn.is-primary:hover { filter: brightness(1.08); }
+        .draft-bar-close {
+            min-width: 32px;
+            min-height: 32px;
+            font-size: 16px;
+            line-height: 1;
+            color: var(--clx-text-muted);
+            background: none;
+            border: 0;
+            border-radius: var(--clx-radius-sm, 6px);
+            cursor: pointer;
+        }
+        .draft-bar-close:hover { color: var(--clx-text-primary); background: var(--clx-bg-hover, rgba(0,0,0,0.05)); }
+        @media print { .draft-bar { display: none !important; } }
+
         /* HIPAA notice */
         .hipaa-notice {
             display: flex;
@@ -2218,6 +2272,9 @@
                     <div id="feedbackComment" style="background:var(--clx-bg-surface-2); border-radius:6px; padding:10px; line-height:1.6; white-space:pre-wrap;"></div>
                 </div>
             </div>
+
+            <!-- Unsaved-draft offer (filled by showDraftBar) -->
+            <div id="draftBar" class="draft-bar" role="region" aria-label="Unsaved draft" hidden></div>
 
             <!-- C7: Compact HIPAA notice -->
             <div class="hipaa-notice">
@@ -9093,6 +9150,57 @@
             return labels[type] || String(type || '').toUpperCase();
         }
 
+        // Shows the unsaved-draft offer as a bar at the top of the note. Returns
+        // a handle with _dismiss, like a toast's, so the callers that close the
+        // offer (another load, a History load) work unchanged. A button hides
+        // the bar and then runs its onClick; the close button only hides it.
+        function showDraftBar(opts) {
+            const bar = document.getElementById('draftBar');
+            if (!bar) return null;
+            bar.textContent = '';
+            const text = document.createElement('div');
+            text.className = 'draft-bar-text';
+            const title = document.createElement('span');
+            title.className = 'draft-bar-title';
+            title.textContent = opts.title;
+            const meta = document.createElement('span');
+            meta.className = 'draft-bar-meta';
+            meta.textContent = opts.message;
+            text.append(title, meta);
+            const actions = document.createElement('div');
+            actions.className = 'draft-bar-actions';
+            const handle = {
+                _dismiss: function () {
+                    if (bar._draftHandle !== handle) return;
+                    bar._draftHandle = null;
+                    bar.hidden = true;
+                    bar.textContent = '';
+                }
+            };
+            opts.actions.forEach(function (a, i) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'draft-bar-btn' + (i === 0 ? ' is-primary' : '');
+                b.textContent = a.label;
+                b.addEventListener('click', function () {
+                    handle._dismiss();
+                    a.onClick();
+                });
+                actions.appendChild(b);
+            });
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'draft-bar-close';
+            close.setAttribute('aria-label', 'Hide this message (the draft is kept)');
+            close.textContent = '×';
+            close.addEventListener('click', function () { handle._dismiss(); });
+            actions.appendChild(close);
+            bar.append(text, actions);
+            bar._draftHandle = handle;
+            bar.hidden = false;
+            return handle;
+        }
+
         // Deletes the offered draft only if the stored copy is still that draft;
         // a newer autosave in the main slot is left alone.
         function discardDraft(type, payload) {
@@ -9176,29 +9284,24 @@
                         });
                     } });
                 }
-                // Sticky (duration 0): stays until the student picks an action
-                // or closes it; the stored draft is untouched until they type.
-                // Plain text: shared/toast.js escapes title/message/labels.
+                // A bar in the note: stays until the student picks an action
+                // or hides it; the stored draft is untouched until they type.
+                // Plain text: showDraftBar sets textContent only.
                 const offer = function() {
                     if (token !== _draftOfferToken || currentNoteType !== type) return;
-                    _draftToast = showToastAction({
-                        type: 'info',
+                    _draftToast = showDraftBar({
                         title: 'Unsaved draft',
                         message: draftTypeLabel(type) + ' · ' + (pid || 'no patient ID') + ' · saved ' + timeStr,
-                        duration: 0,
                         actions: actions
                     });
                 };
-                if (typeof showToastAction === 'function') {
-                    offer();
-                } else if (document.readyState === 'loading') {
-                    // At page load /shared/toast.js (included after this
-                    // script) is not there yet: show the prompt once it is.
-                    document.addEventListener('DOMContentLoaded', function () {
-                        if (typeof showToastAction === 'function') offer();
-                    });
+                if (document.readyState === 'loading') {
+                    // At page load: wait for the page, so a Home link that
+                    // opens a note or resumes this draft can cancel the offer
+                    // first (they bump _draftOfferToken).
+                    document.addEventListener('DOMContentLoaded', offer);
                 } else {
-                    restoreDraftFields(payload);
+                    offer();
                 }
             } catch (e) {
                 console.warn('Draft load failed:', e);
@@ -9716,7 +9819,7 @@
         _draftBaseline = collectDraftFields();
         loadRolesConfig();
         draftOwner(); // fix the account this page's drafts belong to
-        // The 'Unsaved draft' prompt itself waits for /shared/toast.js (see loadDraft)
+        // The 'Unsaved draft' bar waits for the page to finish loading (see loadDraft)
         loadDraft(currentNoteType);
         if (_noteLink.hasDoc) {
             // No draft prompt over the note being opened; the offered draft
@@ -11033,40 +11136,8 @@
                             }
                         });
 
-                        // Listen for service worker updates
-                        registration.addEventListener('updatefound', () => {
-                            const newWorker = registration.installing;
-                            if (!newWorker) return;
-
-                            newWorker.addEventListener('statechange', () => {
-                                // If new SW is waiting and there's an active controller, show update prompt
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    showToastAction({
-                                        title: 'Update available — tap to reload.',
-                                        type: 'info',
-                                        duration: 0,
-                                        actions: [{
-                                            label: 'Reload',
-                                            onClick: function() {
-                                                _swReloadRequested = true;
-                                                // postMessage throws on a redundant worker
-                                                if (newWorker.state === 'installed') {
-                                                    try { newWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
-                                                }
-                                                // sw.js skips waiting on install, so the new worker
-                                                // may already control this page: reload right away.
-                                                if (newWorker.state === 'activated' || newWorker.state === 'redundant' ||
-                                                    navigator.serviceWorker.controller === newWorker) {
-                                                    window.location.reload();
-                                                } else {
-                                                    setTimeout(function() { if (_swReloadRequested) window.location.reload(); }, 3000);
-                                                }
-                                            }
-                                        }]
-                                    });
-                                }
-                            });
-                        });
+                        // No "Update available" prompt: sw.js installs a new version in the
+                        // background and takes over at once, so the next page load is the new one.
                     })
                     .catch(error => {
                         console.log('SW registration failed:', error);

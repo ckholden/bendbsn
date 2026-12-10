@@ -1454,37 +1454,8 @@
                             registration.update();
                         }, 5 * 60 * 1000);
 
-                        // Listen for service worker updates
-                        registration.addEventListener('updatefound', () => {
-                            const newWorker = registration.installing;
-                            if (!newWorker) return;
-
-                            newWorker.addEventListener('statechange', () => {
-                                // If new SW is waiting and there's an active controller, show update prompt
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    showToastAction({
-                                        title: 'Update available — tap to reload.',
-                                        type: 'info',
-                                        duration: 0, // Don't auto-dismiss
-                                        actions: [{
-                                            label: 'Reload',
-                                            onClick: function () {
-                                                _swReloadRequested = true;
-                                                newWorker.postMessage({ type: 'SKIP_WAITING' });
-                                                // sw.js skips waiting on install, so the new worker
-                                                // may already control this page: reload right away.
-                                                if (newWorker.state === 'activated' || newWorker.state === 'redundant' ||
-                                                    navigator.serviceWorker.controller === newWorker) {
-                                                    window.location.reload();
-                                                } else {
-                                                    setTimeout(function() { if (_swReloadRequested) window.location.reload(); }, 3000);
-                                                }
-                                            }
-                                        }]
-                                    });
-                                }
-                            });
-                        });
+                        // No "Update available" prompt: sw.js installs a new version in the
+                        // background and takes over at once, so the next page load is the new one.
                     })
                     .catch(error => {
                         console.log('SW registration failed:', error);
