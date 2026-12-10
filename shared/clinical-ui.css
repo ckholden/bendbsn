@@ -95,13 +95,27 @@
     --clx-info:           #2C5D8C;
     --clx-info-bg:        #E6EEF7;
     --clx-info-text:      #1C4266;
-    /* Typography scale */
-    --clx-type-xs:        10px;
-    --clx-type-sm:        12px;
-    --clx-type-base:      14px;
-    --clx-type-lg:        16px;
-    --clx-type-xl:        18px;
-    --clx-type-2xl:       24px;
+    /* Type scale, C High Desert (c-build-plan.md section 7). The canonical
+       copy: page scales (--rn-type-*, --home-type-* and so on) carry the same
+       values. Body and textareas 17, UI text 15, H1 40 (28 on phones).
+       Form fields never go below 16px (iOS zooms below that): fields use
+       .clx-field-lg (1rem) or the touch rule below, not this scale. */
+    --clx-type-xs:        0.75rem;    /* 12 */
+    --clx-type-sm:        0.8125rem;  /* 13 */
+    --clx-type-base:      0.9375rem;  /* 15: UI text */
+    --clx-type-lg:        1.0625rem;  /* 17: body and textareas */
+    --clx-type-xl:        1.3125rem;  /* 21 */
+    --clx-type-2xl:       1.75rem;    /* 28: H1 on phones */
+    --clx-type-3xl:       2.5rem;     /* 40: H1 */
+    /* Pre-C sizes, kept only for the places that used the old scale (admin,
+       shared header/toast/components, .btn-sm text) so they render exactly as
+       before. Move those to the scale above when they are restyled; do not
+       use these in new code. (The old 12px step is the new --clx-type-xs.) */
+    --clx-type-legacy-xs:   10px;
+    --clx-type-legacy-base: 14px;
+    --clx-type-legacy-lg:   16px;
+    --clx-type-legacy-xl:   18px;
+    --clx-type-legacy-2xl:  24px;
     /* Spacing scale (Resources redesign — used by clinical-components.css).
        Avoid raw px in component CSS; use these so density stays consistent. */
     --clx-space-1:        4px;
@@ -129,17 +143,6 @@
     --clx-radius-md:  8px;
     --clx-radius-lg:  12px;
     --clx-radius-xl:  16px;
-    /* Assessment panel accent colors */
-    --clx-panel-vitals:   #4caf50;
-    --clx-panel-meds:     #1976d2;
-    --clx-panel-phq9:     #e91e63;
-    --clx-panel-gad7:     #7c4dff;
-    --clx-panel-cssrs:    #d32f2f;
-    --clx-panel-cage:     #ff8f00;
-    --clx-panel-morse:    #43a047;
-    --clx-panel-braden:   #1976d2;
-    --clx-panel-cam:      #8e24aa;
-    --clx-panel-lines:    #ff9800;
     /* Shared nav (shared/nav.css). --clx-botnav-h is the bottom bar's
        height, 0 where it is hidden (64em and up: 1024px at the default
        text size; the switch is in em, as in nav.css), so fixed page bars
@@ -357,7 +360,8 @@ button.btn-secondary,
 .btn-outline,
 button.btn-outline {
     background: transparent !important;
-    border: 1px solid var(--clx-border) !important;
+    /* Field line, not the decorative rule: a button edge is a boundary (3:1) */
+    border: 1px solid var(--clx-border-field) !important;
     color: var(--clx-text-primary) !important;
 }
 .btn-secondary:hover,
@@ -365,7 +369,7 @@ button.btn-secondary:hover,
 .btn-outline:hover,
 button.btn-outline:hover {
     background: var(--clx-bg-surface-2) !important;
-    border-color: var(--clx-border-strong) !important;
+    border-color: var(--clx-text-muted) !important;
     box-shadow: 0 1px 4px rgba(0,0,0,0.08) !important;
 }
 
@@ -387,7 +391,7 @@ button.btn-danger:hover {
 .btn-sm,
 button.btn-sm {
     padding: 4px 10px !important;
-    font-size: var(--clx-type-sm) !important;
+    font-size: var(--clx-type-xs) !important;
 }
 
 /* Minimum 44px touch target on touch devices */
@@ -578,15 +582,20 @@ textarea::placeholder {
 }
 
 /* =========================================================
-   TABLES
+   TABLES (opt-in: .clx-table)
+   Not global any more: a table only gets this look when it carries
+   .clx-table. The Clinical Packet tables are listed by their own
+   classes because cap-renderers.js (which builds them) is frozen.
+   :where() keeps each selector exactly as heavy as the old bare
+   table / thead th / td rules, so an opted-in table renders as before.
    ========================================================= */
-table {
+table:where(.clx-table, .cap-omega-table, .cap-meds-table, .cap-sum-table, .cap-labs-table) {
     font-size: 13px !important;
     border-collapse: collapse !important;
     width: 100%;
 }
 
-thead th {
+:where(.clx-table, .cap-omega-table, .cap-meds-table, .cap-sum-table, .cap-labs-table) thead th {
     font-size: 11px !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
@@ -599,7 +608,7 @@ thead th {
     white-space: nowrap;
 }
 
-td {
+:where(.clx-table, .cap-omega-table, .cap-meds-table, .cap-sum-table, .cap-labs-table) td {
     padding: 8px 12px !important;
     border-bottom: 1px solid var(--clx-border) !important;
     background: transparent !important;
@@ -607,12 +616,12 @@ td {
 }
 
 /* Zebra rows */
-tbody tr:nth-child(even) td {
+:where(.clx-table, .cap-omega-table, .cap-meds-table, .cap-sum-table, .cap-labs-table) tbody tr:nth-child(even) td {
     background: var(--clx-bg-surface-3) !important;
 }
 
 /* Row hover */
-tbody tr:hover td {
+:where(.clx-table, .cap-omega-table, .cap-meds-table, .cap-sum-table, .cap-labs-table) tbody tr:hover td {
     background: var(--clx-accent-subtle) !important;
 }
 
@@ -759,7 +768,7 @@ hr,
 
 /* Labels */
 label {
-    font-size: var(--clx-type-sm);
+    font-size: var(--clx-type-xs);
     font-weight: 600;
     color: var(--clx-text-secondary);
     display: block;
