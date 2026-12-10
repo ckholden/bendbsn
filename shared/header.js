@@ -480,13 +480,6 @@ window.toggleDarkMode = function() { window.toggleThemePicker(); };
     var isLoginPage = location.pathname === '/' || location.pathname === '/index.html';
     if (isLoginPage) return;
 
-    // ── Inject EmailJS if not already loaded ──────────────
-    if (!window.emailjs) {
-        var s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
-        document.head.appendChild(s);
-    }
-
     // ── Inject modal HTML ─────────────────────────────────
     var modalHtml = '<div id="itTicketModal" class="bsn-modal-overlay" style="display:none;z-index:9500;" onclick="if(event.target===this)closeTicketModal()">'
         + '<div class="bsn-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="itTicketTitle" style="max-width:480px;">'
@@ -608,22 +601,7 @@ window.toggleDarkMode = function() { window.toggleThemePicker(); };
             if (submitBtn) submitBtn.disabled = true;
             var ref = firebase.database().ref('appTickets').push();
             await ref.set(ticket);
-            var ticketKey = ref.key;
-
-            // Try EmailJS notification — graceful failure
-            try {
-                if (window.emailjs) {
-                    var emailParams = {
-                        to_email: 'christiankholden@gmail.com',
-                        subject: '[BendBSN Ticket] ' + category + ' \u2014 ' + priority + ' priority',
-                        message: ticket.name + ' submitted a ' + category + ':\n\n' + message + '\n\nPriority: ' + priority
-                    };
-                    await window.emailjs.send('service_2dw80zz', 'template_ty32lyw', emailParams, 'Paf-N3lByYsImp0af');
-                    firebase.database().ref('appTickets/' + ticketKey).update({ emailNotified: true });
-                }
-            } catch (emailErr) {
-                console.warn('EmailJS notification failed (non-fatal):', emailErr);
-            }
+            // The onTicketCreated Cloud Function emails the owner and sets emailNotified.
 
             window.closeTicketModal();
             if (typeof showToast === 'function') {

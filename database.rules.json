@@ -55,6 +55,9 @@
         },
         "role": {
           ".validate": "newData.isString() && (newData.val() !== 'Instructor' || root.child('userProfiles').child(auth.uid).child('isAdmin').val() === true || root.child('userProfiles').child(auth.uid).child('role_id').val() === 'instructor')"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val().length <= 254 && ((auth.token.email != null && newData.val().toLowerCase() === auth.token.email.toLowerCase()) || root.child('userProfiles').child(auth.uid).child('isAdmin').val() === true || root.child('userProfiles').child(auth.uid).child('role_id').val() === 'instructor')"
         }
       }
     },
@@ -86,10 +89,7 @@
     },
     "notificationLog": {
       ".read": "auth != null && (root.child('userProfiles').child(auth.uid).child('isAdmin').val() === true || root.child('userProfiles').child(auth.uid).child('role_id').val() === 'instructor')",
-      ".write": "auth != null && (root.child('userProfiles').child(auth.uid).child('isAdmin').val() === true || root.child('userProfiles').child(auth.uid).child('role_id').val() === 'instructor')",
-      "$logId": {
-        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('email').isString() && newData.child('email').val().toLowerCase() === auth.token.email.toLowerCase()"
-      }
+      ".write": "auth != null && (root.child('userProfiles').child(auth.uid).child('isAdmin').val() === true || root.child('userProfiles').child(auth.uid).child('role_id').val() === 'instructor')"
     },
     "userActions": {
       "$uid": {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://cdn.emailjs.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://script.google.com https://script.googleusercontent.com https://*.firebaseio.com https://*.googleapis.com https://formsubmit.co https://api.emailjs.com wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://script.google.com https://script.googleusercontent.com https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <script>(function(){var t=null;try{t=localStorage.getItem('bendbsn_theme')}catch(e){}if(t!=='light'&&t!=='dark')t=(t==null&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -23,7 +23,6 @@
     <!-- Preconnect hints for faster external resource loading -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link rel="preconnect" href="https://formsubmit.co" crossorigin>
     <link rel="stylesheet" href="/shared/header.css">
     <link rel="stylesheet" href="/shared/toast.css">
     <link rel="stylesheet" href="/shared/clinical-ui.css">
@@ -44,7 +43,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <style>
         /* =========================================================
            Login, C High Desert (redesign push 11).
@@ -773,38 +771,6 @@
     <script>
 
         const API_URL = 'https://script.google.com/macros/s/AKfycbwJZ_2LLB4omX9sGWy1HA_GZx71L_evx1UbKnnq0e4Hg4_-lHTN90iAcf0voB-lCbLd/exec?token=bsn_k7x9m2p4';
-        // Encoded admin contact for notifications (not stored in plaintext)
-        const _ae = atob('Y2hyaXN0aWFua2hvbGRlbkBnbWFpbC5jb20=');
-        let usersCache = null;
-
-        // Fetch users from Google Sheet on load (with timeout)
-        async function fetchUsers(timeoutMs = 5000) {
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-                const response = await fetch(API_URL + '&action=getUsers', {
-                    signal: controller.signal
-                });
-                clearTimeout(timeoutId);
-
-                const data = await response.json();
-                if (data.success) {
-                    usersCache = data.users;
-                    return data.users;
-                }
-            } catch (e) {
-                if (e.name === 'AbortError') {
-                    console.log('User fetch timed out, continuing without it');
-                } else {
-                    console.log('Using fallback auth');
-                }
-            }
-            return null;
-        }
-
-        // Initialize
-        fetchUsers();
 
         async function handleLogin(event) {
             event.preventDefault();
@@ -839,20 +805,13 @@
                 localStorage.setItem('bendbsn_login_at', String(Date.now()));
 
                 try { sessionStorage.setItem('bendbsn_show_affirmation', '1'); } catch (e) {}
-                // Sheet record: display-name fallback only. The Firebase profile owns
-                // the role and the name set on the Profile page.
-                const sheetRecord = usersCache ? usersCache.find(
-                    u => u.email && u.email.toLowerCase() === user.email.toLowerCase()
-                ) : null;
-
                 // Cache role from Firebase profile (fire-and-forget)
                 database.ref('userProfiles/' + user.uid).once('value').then(function(snap) {
                     const profile = snap.val() || {};
                     if (profile.displayName) {
                         localStorage.setItem('bendbsn_displayName', profile.displayName);
                     } else {
-                        const fallbackName = (!user.displayName && sheetRecord && sheetRecord.name) ? sheetRecord.name : displayName;
-                        database.ref('userProfiles/' + user.uid).update({ displayName: fallbackName }).catch(() => {});
+                        database.ref('userProfiles/' + user.uid).update({ displayName: displayName }).catch(() => {});
                     }
                     if (profile.role_id) {
                         cacheRoleLocally({ id: profile.role_id, label: profile.role_label || profile.role_id, requires_year: !!profile.role_year, year: profile.role_year || null });
@@ -865,7 +824,7 @@
 
                 // Ensure user profile exists/updates for existing accounts (fire-and-forget)
                 // displayName is filled in above only when the profile has none, and
-                // role is not copied from the sheet (it never sees /profile/ changes).
+                // role is not copied from the Users sheet (it never sees /profile/ changes).
                 const profileUpdate = {
                     email: user.email,
                     updatedAt: Date.now(),
@@ -876,13 +835,6 @@
                 // Log successful login - await so the session key is saved before redirect,
                 // but never longer than 4s (an RTDB set() never settles while offline)
                 await Promise.race([logLoginEvent(user.email, displayName, true), new Promise(r => setTimeout(r, 4000))]);
-
-                // If no displayName in Firebase, try to get from Google Sheet in background
-                // This will update the profile for next login
-                if (!user.displayName && sheetRecord && sheetRecord.name) {
-                    // Update Firebase profile in background (don't await)
-                    user.updateProfile({ displayName: sheetRecord.name.split(' ')[0] }).catch(() => {});
-                }
 
                 // Redirect immediately - don't wait for anything else
                 _preventAuthRedirect = false;
@@ -990,9 +942,6 @@
                     tenantId: 'bendbsn'
                 });
 
-                // Send email notification to admin
-                await sendEmailNotification(name, email, email, 'new_registration', role);
-
                 // Remove any admin-created manual_ profile for this email (fire-and-forget)
                 cleanupManualProfile(email).catch(() => {});
 
@@ -1080,93 +1029,6 @@
             forgotBtn.disabled = false;
             forgotBtn.innerHTML = 'Send reset email';
             return false;
-        }
-
-        async function sendEmailNotification(name, email, username, type, role) {
-            const adminUrl = 'https://bendbsn.com/admin/';
-            const timestamp = Date.now();
-
-            // Only ever called with type 'new_registration'
-            const subject = 'BendBSN: New Registration - ' + name;
-            const message = `✅ NEW USER REGISTERED\n\nName: ${name}\nEmail: ${email}\nRole: ${role || 'N/A'}\n\nThis user has been auto-approved and can now log in.\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nReview users anytime: ${adminUrl}`;
-
-            // Log notification attempt to Firebase
-            const notificationLog = {
-                name: name,
-                email: email,
-                username: username,
-                type: type,
-                role: role || 'N/A',
-                timestamp: timestamp,
-                date: new Date().toLocaleString(),
-                status: 'pending'
-            };
-
-            let emailSent = false;
-
-            // Try EmailJS first (primary method)
-            if (typeof emailjs !== 'undefined' && EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
-                try {
-                    const templateParams = {
-                        to_name: 'Admin',
-                        to_email: _ae,
-                        from_name: name,
-                        from_email: email,
-                        subject: subject,
-                        message: message,
-                        reply_to: email
-                    };
-
-                    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
-                    notificationLog.status = 'sent_emailjs';
-                    notificationLog.method = 'EmailJS';
-                    emailSent = true;
-
-                    console.log('✅ Admin notification sent via EmailJS');
-                } catch (emailjsError) {
-                    console.warn('EmailJS failed, trying FormSubmit fallback...', emailjsError);
-                }
-            }
-
-            // Fallback to FormSubmit if EmailJS failed or not available
-            if (!emailSent) {
-                try {
-                    const formData = new FormData();
-                    formData.append('name', name);
-                    formData.append('email', email);
-                    formData.append('username', username);
-                    formData.append('_subject', subject);
-                    formData.append('message', message);
-
-                    const response = await fetch('https://formsubmit.co/ajax/' + _ae, {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'application/json'
-                        },
-                        body: formData
-                    });
-
-                    if (response.ok) {
-                        notificationLog.status = 'sent_formsubmit';
-                        notificationLog.method = 'FormSubmit (fallback)';
-                        emailSent = true;
-
-                        console.log('✅ Admin notification sent via FormSubmit');
-                    } else {
-                        throw new Error('FormSubmit returned non-OK status: ' + response.status);
-                    }
-                } catch (formsubmitError) {
-                    console.error('FormSubmit also failed:', formsubmitError);
-                    notificationLog.status = 'failed';
-                    notificationLog.error = 'Both EmailJS and FormSubmit failed: ' + formsubmitError.message;
-                    notificationLog.method = 'All methods failed';
-                }
-            }
-
-            // Log notification attempt to Firebase (success or failure)
-            database.ref('notificationLog').push(notificationLog).catch(err =>
-                console.error('Failed to log notification:', err)
-            );
         }
 
         // Firebase Configuration
@@ -1392,7 +1254,6 @@
                 fetch(API_URL + "&" + params.toString(), { mode: "no-cors" }).catch(() => {});
 
                 const name = user.displayName || user.email.split("@")[0];
-                sendEmailNotification(name, user.email, user.email, "new_registration", roleData.label).catch(() => {});
                 // Remove any admin-created manual_ profile for this email (fire-and-forget)
                 cleanupManualProfile(user.email).catch(() => {});
 
@@ -1489,16 +1350,6 @@
                 showToast('Session expired. Please sign in again.', 'warning', 5000);
             }
         });
-
-        // EmailJS Configuration
-        const EMAILJS_PUBLIC_KEY = 'Paf-N3lByYsImp0af';
-        const EMAILJS_SERVICE_ID = 'service_2dw80zz';
-        const EMAILJS_TEMPLATE_ID = 'template_ty32lyw';
-
-        // Initialize EmailJS with object format (v4)
-        if (typeof emailjs !== 'undefined' && EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
-            emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
-        }
 
         // Clean up any manual_ admin-created profile for this email now that a real UID profile exists
         async function cleanupManualProfile(email) {

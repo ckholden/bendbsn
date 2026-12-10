@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://cdn.emailjs.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://formsubmit.co https://en.wikipedia.org https://api.emailjs.com https://us-central1-bendbsn-17377.cloudfunctions.net wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://en.wikipedia.org https://us-central1-bendbsn-17377.cloudfunctions.net wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <!-- Theme before first paint (same as /profile/): the old sidebar's theme button used to apply it via shared/header.js -->
     <script>(function(){var t=null;try{t=localStorage.getItem('bendbsn_theme')}catch(e){}if(t!=='light'&&t!=='dark')t=(t==null&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
@@ -1109,7 +1109,6 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-functions-compat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 
     <script>
         // Firebase setup
@@ -1238,11 +1237,6 @@
         const bannedRef = database.ref('banned');
         const announcementsRef = database.ref('announcements');
 
-        // EmailJS Configuration
-        const EMAILJS_PUBLIC_KEY = 'Paf-N3lByYsImp0af';
-        const EMAILJS_SERVICE_ID = 'service_2dw80zz';
-        const EMAILJS_TEMPLATE_ID = 'template_ty32lyw';
-        emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
 
         // Listen for announcements (alert/fyi banners)
         announcementsRef.on('value', (snapshot) => {
@@ -1851,24 +1845,6 @@
                 const key = 'manual_' + Date.now();
                 let welcomeEmailSent = false;
 
-                // Send welcome email before writing to Firebase so we can record the result
-                if (sendEmail) {
-                    try {
-                        const templateParams = {
-                            to_name: name,
-                            to_email: email,
-                            reply_to: email,
-                            login_link: 'https://bendbsn.com',
-                            message: `Hi ${name},\n\nAn account has been created for you on BendBSN by an administrator.\n\nTo get started:\n1. Go to https://bendbsn.com\n2. Click "Register" and sign up using this email address (${email})\n3. Create your password to activate your account\n\nYour role is set to: ${role}\n\nOnce registered, you can log in anytime at https://bendbsn.com.`
-                        };
-                        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
-                        welcomeEmailSent = true;
-                    } catch (emailErr) {
-                        console.error('Welcome email failed:', emailErr);
-                        showToast('Note: Welcome email failed to send — user was still added.', 'warning');
-                    }
-                }
-
                 await userProfilesRef.child(key).set({
                     displayName: name,
                     email: email,
@@ -1878,8 +1854,20 @@
                     createdAt: Date.now(),
                     tenantId: 'bendbsn',
                     addedByAdmin: true,
-                    welcomeEmailSent: welcomeEmailSent
+                    welcomeEmailSent: false
                 });
+
+                // The invite goes out through Resend from the adminSendWelcomeEmail function, which
+                // marks the profile sent.
+                if (sendEmail) {
+                    try {
+                        await sendWelcomeViaServer(key);
+                        welcomeEmailSent = true;
+                    } catch (emailErr) {
+                        console.error('Welcome email failed:', emailErr);
+                        showToast('Note: Welcome email failed to send — user was still added.', 'warning');
+                    }
+                }
 
                 const emailNote = welcomeEmailSent ? ' — welcome email sent' : '';
                 showToast(`User "${name}" added${emailNote}`, 'success');
@@ -2916,6 +2904,9 @@
             loadNotificationLog();
         }
 
+        // notificationLog statuses that mean the email went out (old EmailJS/FormSubmit rows, then Resend)
+        const NOTIF_SENT = ['sent_emailjs', 'sent_formsubmit', 'sent_resend'];
+
         function loadNotificationLog() {
             const container = document.getElementById('notificationLogContent');
             container.innerHTML = '<p style="text-align: center; padding: 20px; color: #666;">Loading...</p>';
@@ -2955,9 +2946,9 @@
                     <tbody>`;
 
                 notificationLogData.forEach((notif) => {
-                    const statusColor = notif.status === 'sent_emailjs' || notif.status === 'sent_formsubmit' ? '#28a745' : '#dc3545';
-                    const statusIcon = notif.status === 'sent_emailjs' || notif.status === 'sent_formsubmit' ? '✓' : '✕';
-                    const statusText = notif.status === 'sent_emailjs' ? 'Sent' : notif.status === 'sent_formsubmit' ? 'Sent' : 'Failed';
+                    const statusColor = NOTIF_SENT.includes(notif.status) ? '#28a745' : '#dc3545';
+                    const statusIcon = NOTIF_SENT.includes(notif.status) ? '✓' : '✕';
+                    const statusText = NOTIF_SENT.includes(notif.status) ? 'Sent' : 'Failed';
                     const method = notif.method || 'Unknown';
                     const errorMsg = notif.error ? `<br><span style="font-size: 11px; color: #dc3545;">${escapeHtml(String(notif.error))}</span>` : '';
 
@@ -2975,7 +2966,7 @@
                 container.innerHTML = html;
 
                 // Show stats
-                const successCount = notificationLogData.filter(n => n.status === 'sent_emailjs' || n.status === 'sent_formsubmit').length;
+                const successCount = notificationLogData.filter(n => NOTIF_SENT.includes(n.status)).length;
                 const failCount = notificationLogData.filter(n => n.status === 'failed').length;
                 const successRate = notificationLogData.length > 0 ? Math.round((successCount / notificationLogData.length) * 100) : 0;
 
@@ -3450,12 +3441,12 @@
         }
 
         // Admin-added profiles have no Auth account yet and must register; self-registered users already set a password.
-        function welcomeMessageFor(p) {
-            const name = p.displayName || p.email.split('@')[0];
-            if (p.addedByAdmin) {
-                return `Hi ${name},\n\nYour BendBSN account is ready.\n\nTo get started:\n1. Go to https://bendbsn.com\n2. Click "Register" and sign up using this email address (${p.email})\n3. Create your password to activate your account\n\nOnce registered, you can log in anytime at https://bendbsn.com.`;
-            }
-            return `Your BendBSN account has been successfully created!\n\nPlease use your email address (${p.email}) and the password you created to log in.\n\nClick the link below to access your account.`;
+        // Welcome and invite emails go out through Resend from the admin-only adminSendWelcomeEmail
+        // Cloud Function. It picks the address itself: a registered account's sign-in email, or the
+        // address an admin typed for a manual_ placeholder. It also marks the profile sent.
+        async function sendWelcomeViaServer(uid) {
+            const res = await firebase.functions().httpsCallable('adminSendWelcomeEmail')({ uid: uid });
+            return res.data;
         }
 
         // Rows reference this list by index, so no profile text is ever placed inside an inline handler
@@ -3551,20 +3542,13 @@
         async function sendSingleWelcomeEmail(idx, btn, rowId) {
             const p = _pendingWelcomeList[idx];
             if (!p) return;
-            const email = p.email;
+            let email = p.email;
             btn.disabled = true;
             btn.textContent = 'Sending...';
 
             try {
-                const templateParams = {
-                    to_name: p.displayName || email.split('@')[0],
-                    to_email: email,
-                    reply_to: email,
-                    login_link: 'https://bendbsn.com',
-                    message: welcomeMessageFor(p)
-                };
-                await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
-                await userProfilesRef.child(p.uid).update({ welcomeEmailSent: true });
+                const r = await sendWelcomeViaServer(p.uid);
+                if (r && r.to) email = r.to;
                 showToast('Welcome email sent to ' + email, 'success');
                 if (rowId) {
                     const row = document.getElementById(rowId);
@@ -3624,22 +3608,14 @@
                         const [uid, p] = pending[i];
                         document.getElementById('sendAllProgress').textContent = `Sending ${i + 1} / ${pending.length}...`;
                         try {
-                            const templateParams = {
-                                to_name: p.displayName || p.email.split('@')[0],
-                                to_email: p.email,
-                                reply_to: p.email,
-                                login_link: 'https://bendbsn.com',
-                                message: welcomeMessageFor(p)
-                            };
-                            await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
-                            await userProfilesRef.child(uid).update({ welcomeEmailSent: true });
+                            await sendWelcomeViaServer(uid);
                             sent++;
                         } catch (e) {
                             console.error('Failed for', p.email, e);
                             failed++;
                         }
-                        // Rate limit: 600ms between sends to avoid EmailJS throttle
-                        if (i < pending.length - 1) await new Promise(r => setTimeout(r, 600));
+                        // Resend allows 2 requests a second
+                        if (i < pending.length - 1) await new Promise(r => setTimeout(r, 700));
                     }
 
                     showToast(`Done! Sent: ${sent}, Failed: ${failed}`, sent > 0 ? 'success' : 'error');
