@@ -16,14 +16,39 @@
     <link rel="stylesheet" href="/shared/app-shell.css">
     <title>Clinical Packet — BendBSN</title>
     <style>
+        /* =========================================================
+           PACKET EDITOR CHROME, C High Desert (plan push 18)
+           CSS only, against the classes the page and cap-*.js already
+           emit. Colours are --clx-* tokens (/shared/clinical-ui.css), so
+           Light and Dark both follow them. Type is the plan's section 7
+           scale in rem (15px UI text, 13px meta, 17px title). The module
+           bodies below keep their own rules; only the chrome and the
+           dated score columns change here.
+           ========================================================= */
+        :root {
+            --cap-type-xs:    0.75rem;    /* 12 */
+            --cap-type-sm:    0.8125rem;  /* 13 */
+            --cap-type-base:  0.9375rem;  /* 15: UI text */
+            --cap-type-lg:    1.0625rem;  /* 17: packet title */
+            --cap-radius-ctl:  10px;      /* buttons and fields */
+            --cap-radius-card: 14px;
+            --cap-ctl-h:       40px;      /* editor head controls (44 on touch) */
+            --cap-head-h:      60px;      /* editor head, one row from 880px */
+            --cap-rail-w:      216px;
+        }
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: var(--clx-font-sans);
             min-height: 100vh; min-height: 100dvh;
             display: flex; flex-direction: column;
-            background: var(--clx-bg-canvas, #f0f4f8);
-            color: var(--clx-text-primary, #1a3a5c);
+            background: var(--clx-bg-canvas);
+            color: var(--clx-text-primary);
         }
+
+        /* Compact brand bar: the editor has no site nav, only the logo
+           (home) above its own head */
+        body > .site-header { height: 48px; }
+        body > .site-header .site-logo { height: 28px; }
 
         /* Sticky wrapper for the editor head + tab bar. The site header is not
            pinned, so the pair sticks to the viewport top as one block — no
@@ -34,110 +59,130 @@
             z-index: 50;
         }
 
-        /* Editor head — packet title + status + module toggle */
+        /* Editor head — back, packet title, save status, Modules, Check, Export */
         .cap-editor-head {
-            background: var(--clx-bg-surface, #fff);
-            border-bottom: 1px solid var(--clx-border, #d1dce8);
+            background: var(--clx-bg-surface);
+            border-bottom: 1px solid var(--clx-border);
+            min-height: var(--cap-head-h);
             padding: 10px 20px;
-            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap;
         }
-        .cap-back {
-            font-size: 12.5px;
-            color: var(--clx-text-secondary, #4a5568);
+        .cap-back,
+        .cap-modules-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            min-height: var(--cap-ctl-h);
+            padding: 0 14px;
+            font-family: inherit; font-size: var(--cap-type-base); font-weight: 600; line-height: 1.2;
+            white-space: nowrap;
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--cap-radius-ctl);
             text-decoration: none;
-            padding: 4px 10px;
-            border-radius: 5px;
-            border: 1px solid var(--clx-border, #d1dce8);
-            background: var(--clx-bg-surface-2, #f7f9fc);
+            cursor: pointer;
         }
-        .cap-back:hover { background: var(--clx-bg-hover, #e6edf5); }
+        /* Back is a quiet link-button: no box until hover */
+        .cap-back {
+            padding: 0 10px;
+            color: var(--clx-text-secondary);
+            border-color: transparent;
+            background: transparent;
+        }
+        .cap-back:hover,
+        .cap-modules-btn:hover { color: var(--clx-text-primary); background: var(--clx-bg-hover); }
+        /* Export PDF is the head's one Juniper action */
+        #capExportPdfBtn {
+            color: var(--clx-accent-text);
+            background: var(--clx-accent);
+            border-color: var(--clx-accent);
+        }
+        #capExportPdfBtn:hover { color: var(--clx-accent-text); background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
+        #capExportPdfBtn:disabled { opacity: 0.6; cursor: progress; }
 
         .cap-title-input {
             flex: 1; min-width: 200px;
-            font: inherit; font-size: 16px; font-weight: 700;
-            color: var(--clx-text-primary, #1a3a5c);
+            min-height: var(--cap-ctl-h);
+            font: inherit; font-size: var(--cap-type-lg); font-weight: 700;
+            color: var(--clx-text-primary);
             background: transparent;
             border: 1px solid transparent;
-            border-radius: 6px;
-            padding: 4px 8px;
+            border-radius: var(--cap-radius-ctl);
+            padding: 4px 10px;
         }
-        .cap-title-input:hover { border-color: var(--clx-border, #d1dce8); }
+        .cap-title-input:hover { border-color: var(--clx-border-field); }
         .cap-title-input:focus {
-            outline: none;
-            border-color: var(--clx-accent, #0f7490);
-            box-shadow: 0 0 0 3px rgba(var(--clx-accent-rgb, 15, 116, 144), 0.12);
-            background: var(--clx-bg-surface, #fff);
+            border-color: var(--clx-border-field);
+            background: var(--clx-bg-surface);
         }
 
+        /* Save status: the shared status-chip pairs (text on its own tint) */
         .cap-save-status {
-            font-size: 12px;
-            padding: 3px 9px;
+            font-size: var(--cap-type-sm); font-weight: 600;
+            padding: 3px 10px;
             border-radius: 999px;
-            background: var(--clx-success-bg, #dcfce7); color: var(--clx-success-text, #166534);
-            border: 1px solid #bbf7d0;
+            background: var(--clx-success-bg); color: var(--clx-success-text);
+            border: 1px solid transparent;
             white-space: nowrap;
         }
-        .cap-save-status.saving { background: var(--clx-warning-bg, #fef9c3); color: var(--clx-warning-text, #854d0e); border-color: #fde68a; }
-        .cap-save-status.offline { background: var(--clx-danger-bg, #fee2e2); color: var(--clx-danger-text, #991b1b); border-color: #fecaca; }
+        .cap-save-status.saving { background: var(--clx-warning-bg); color: var(--clx-warning-text); }
+        .cap-save-status.offline { background: var(--clx-danger-bg); color: var(--clx-danger-text); }
 
-        .cap-modules-btn {
-            padding: 6px 12px;
-            border-radius: 6px;
-            font-family: inherit; font-size: 12.5px; font-weight: 600;
-            border: 1px solid var(--clx-border, #d1dce8);
-            background: var(--clx-bg-surface, #fff);
-            color: var(--clx-text-primary, #1a3a5c);
-            cursor: pointer;
-        }
-        .cap-modules-btn:hover { background: var(--clx-bg-hover, #e6edf5); }
-
-        /* Tab bar */
+        /* Section list: a scrolling bar of rows under the head below 880px,
+           the section rail beside the module from 880px (see below). The
+           module emoji are hidden; the label carries the meaning. Current
+           = Rabbitbrush with a 2px Basalt edge, as in the RN Notes rail. */
         .cap-tabs {
-            background: var(--clx-bg-surface, #fff);
-            border-bottom: 1px solid var(--clx-border, #d1dce8);
-            padding: 0 20px;
-            display: flex; gap: 2px;
+            background: var(--clx-bg-surface);
+            border-bottom: 1px solid var(--clx-border);
+            padding: 8px 16px;
+            display: flex; gap: 4px;
             overflow-x: auto;
             white-space: nowrap;
+            scrollbar-width: thin;
         }
         .cap-tab {
+            flex: none;
+            display: inline-flex; align-items: center; gap: 8px;
+            min-height: 36px;
+            padding: 0 12px;
+            font: inherit; font-size: var(--cap-type-base); font-weight: 500; line-height: 1.25;
+            text-align: left;
+            color: var(--clx-text-secondary);
             background: transparent;
-            border: none;
-            border-bottom: 3px solid transparent;
-            padding: 10px 14px;
-            font: inherit; font-size: 13px; font-weight: 500;
-            color: var(--clx-text-secondary, #4a5568);
+            border: 0;
+            border-radius: var(--cap-radius-ctl);
             cursor: pointer;
-            display: inline-flex; align-items: center; gap: 6px;
             white-space: nowrap;
         }
-        .cap-tab:hover { color: var(--clx-text-primary, #1a3a5c); }
-        .cap-tab.active {
-            color: var(--clx-accent, #0f7490);
-            border-bottom-color: var(--clx-accent, #0f7490);
+        .cap-tab:hover { color: var(--clx-text-primary); background: var(--clx-bg-hover); }
+        .cap-tab.active,
+        .cap-tab.active:hover {
             font-weight: 600;
+            color: var(--clx-current-text);
+            background: var(--clx-current);
+            box-shadow: inset 0 0 0 2px var(--clx-current-edge);
         }
-        .cap-tab-icon { font-size: 14px; }
+        .cap-tab-icon { display: none; }
 
         /* Tab content */
         .cap-content {
             max-width: 1080px;
             margin: 0 auto;
-            padding: 22px 20px 80px;
+            padding: 24px 20px 80px;
             width: 100%;
             flex: 1;
         }
         .cap-tab-empty {
-            background: var(--clx-bg-surface, #fff);
-            border: 1px dashed var(--clx-border, #d1dce8);
-            border-radius: 8px;
-            padding: 36px 22px;
+            background: var(--clx-bg-surface);
+            border: 1px dashed var(--clx-border-field);
+            border-radius: var(--cap-radius-card);
+            padding: 36px 24px;
             text-align: center;
-            color: var(--clx-text-muted, #718096);
-            font-size: 13px;
+            color: var(--clx-text-muted);
+            font-size: var(--cap-type-base);
             line-height: 1.6;
         }
-        .cap-tab-empty strong { color: var(--clx-text-primary, #1a3a5c); display: block; margin-bottom: 6px; font-size: 14px; }
+        .cap-tab-empty strong { color: var(--clx-text-primary); display: block; margin-bottom: 6px; font-size: var(--cap-type-lg); }
 
         /* Module toggle drawer (slide-over from right) */
         .cap-drawer-backdrop {
@@ -896,46 +941,76 @@
             .cap-hendrich-head { display: none; }
         }
 
-        /* Dated score columns (Braden Assess 1–4, Morse Admission/Review) */
-        .cap-assess-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+        /* Dated score columns (Braden Assess 1–4, Morse Admission/Review).
+           The column picker is a row of date cards; the one being edited is
+           "you are here" (Rabbitbrush, 2px Basalt edge). The summary table
+           marks the same column in its head and tints its cells. */
+        .cap-assess-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
         .cap-assess-tab {
-            flex: 1 1 120px; min-width: 0;
+            flex: 1 1 128px; min-width: 0;
             display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-            padding: 7px 10px; font: inherit; text-align: left; cursor: pointer;
-            border: 1px solid var(--clx-border, #d1dce8); border-radius: 6px;
-            background: var(--clx-bg-surface, #fff); color: var(--clx-text-primary, #1a3a5c);
+            min-height: 44px;
+            padding: 8px 12px; font: inherit; text-align: left; cursor: pointer;
+            border: 1px solid var(--clx-border-field); border-radius: var(--cap-radius-ctl);
+            background: var(--clx-bg-surface); color: var(--clx-text-primary);
         }
-        .cap-assess-tab strong { font-size: 13px; }
-        .cap-assess-tab small { font-size: 11px; color: var(--clx-text-muted, #718096); overflow-wrap: anywhere; }
-        .cap-assess-tab:hover { background: var(--clx-bg-hover, #f7fafd); }
-        .cap-assess-tab.active {
-            border: 2px solid var(--clx-accent, #0f7490); padding: 6px 9px;
-            background: rgba(var(--clx-accent-rgb, 15, 116, 144), 0.06);
+        .cap-assess-tab strong { font-size: var(--cap-type-base); font-weight: 600; }
+        .cap-assess-tab small {
+            font-size: var(--cap-type-sm); color: var(--clx-text-muted); overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums;
         }
-        .cap-assess-tab:focus-visible { outline: 2px solid var(--clx-accent, #0f7490); outline-offset: 2px; }
+        .cap-assess-tab:hover { background: var(--clx-bg-hover); }
+        .cap-assess-tab.active,
+        .cap-assess-tab.active:hover {
+            color: var(--clx-current-text);
+            background: var(--clx-current);
+            border-color: var(--clx-current-edge);
+            box-shadow: inset 0 0 0 1px var(--clx-current-edge);
+        }
+        .cap-assess-tab.active strong { font-weight: 700; }
+        .cap-assess-tab.active small { color: var(--clx-current-text); }
         .cap-assess-actions { margin-top: 8px; }
         .cap-pick-badge {
-            display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px;
-            font-size: 10.5px; font-weight: 600; line-height: 1.6; vertical-align: middle;
-            border: 1px solid var(--clx-border, #d1dce8); color: var(--clx-text-secondary, #4a5568);
-            background: var(--clx-bg-surface-2, #f7f9fc);
+            display: inline-block; margin-left: 4px; padding: 0 8px; border-radius: 999px;
+            font-size: var(--cap-type-xs); font-weight: 600; line-height: 1.6; vertical-align: middle;
+            color: var(--clx-quiet-text);
+            background: var(--clx-quiet);
+            border: 1px solid transparent;
         }
-        .cap-braden-legend { font-weight: 600; color: var(--clx-text-secondary, #4a5568); margin: 0 0 8px; }
-        .cap-sum-wrap { overflow-x: auto; margin-top: 4px; }
-        .cap-sum-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .cap-braden-legend { font-weight: 600; color: var(--clx-text-secondary); margin: 0 0 8px; }
+        .cap-sum-wrap {
+            overflow-x: auto; margin-top: 4px;
+            border: 1px solid var(--clx-border); border-radius: var(--cap-radius-ctl);
+        }
+        .cap-sum-table {
+            width: 100%; border-collapse: collapse; font-size: var(--cap-type-sm);
+            font-variant-numeric: tabular-nums;
+        }
         .cap-sum-table th, .cap-sum-table td {
-            padding: 6px 8px; border: 1px solid var(--clx-border, #d1dce8);
+            padding: 8px 10px; border: 1px solid var(--clx-border);
             text-align: left; vertical-align: top; overflow-wrap: break-word; white-space: normal;
         }
+        /* the wrap draws the outer frame */
+        .cap-sum-wrap > .cap-sum-table tr > :first-child { border-left: 0; }
+        .cap-sum-wrap > .cap-sum-table tr > :last-child { border-right: 0; }
+        .cap-sum-wrap > .cap-sum-table thead tr:first-child > * { border-top: 0; }
+        .cap-sum-wrap > .cap-sum-table tbody tr:last-child > * { border-bottom: 0; }
         .cap-sum-table td, .cap-sum-table thead th { min-width: 76px; }
         .cap-sum-table thead th, .cap-sum-table tbody th {
-            background: var(--clx-bg-surface-2, #f7f9fc); font-weight: 600;
-            color: var(--clx-text-primary, #1a3a5c);
+            background: var(--clx-bg-surface-2); font-weight: 600;
+            color: var(--clx-text-primary);
         }
+        .cap-sum-table thead th { color: var(--clx-text-secondary); }
         .cap-sum-table tbody th { min-width: 110px; }
-        .cap-sum-table .active { box-shadow: inset 0 0 0 9999px rgba(var(--clx-accent-rgb, 15, 116, 144), 0.06); }
-        .cap-sum-table thead th.active { color: var(--clx-accent, #0f7490); }
+        /* shared clinical-ui.css paints table cells with an important flag, so the
+           column marks are drawn as inset shadows on top of that */
+        .cap-sum-table td.active { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--clx-current) 20%, transparent); }
+        .cap-sum-table thead th.active {
+            color: var(--clx-current-text);
+            box-shadow: inset 0 -3px 0 var(--clx-current-edge), inset 0 0 0 9999px var(--clx-current);
+        }
         .cap-sum-table tr.cap-sum-total td, .cap-sum-table tr.cap-sum-total th { font-weight: 700; }
+        .cap-sum-table tr.cap-sum-total > * { border-top: 2px solid var(--clx-border-field); }
         .cap-band-table { width: auto; min-width: 240px; margin-top: 12px; }
 
         /* Braden option cards: the radio is visually hidden, the card shows focus */
@@ -1312,12 +1387,12 @@
 
         /* ────────── Mobile polish ────────── */
         @media (max-width: 600px) {
-            .cap-editor-head { padding: 8px 10px; gap: 8px; }
-            .cap-back { font-size: 11.5px; padding: 4px 8px; }
-            .cap-title-input { min-width: 120px; font-size: 14px; }
-            .cap-modules-btn { padding: 5px 9px; font-size: 11.5px; }
-            .cap-tabs { padding: 0 10px; }
-            .cap-tab { padding: 9px 10px; font-size: 12px; }
+            .cap-editor-head { padding: 8px 12px; gap: 8px; }
+            .cap-back { padding: 0 8px; }
+            .cap-title-input { min-width: 120px; font-size: 1rem; } /* 16: iOS does not zoom */
+            .cap-modules-btn { padding: 0 10px; font-size: var(--cap-type-sm); }
+            .cap-tabs { padding: 6px 12px; }
+            .cap-tab { padding: 0 10px; }
             .cap-content { padding: 14px 12px 60px; }
             .cap-drawer { width: 88vw; }
             .cap-drawer-print, .cap-drawer-page .cap-drawer-print { padding-left: 26px; }
@@ -1367,6 +1442,49 @@
             .cap-link-btn { padding: 4px 0; }
         }
 
+        /* Section rail, 880px and up. The tab bar leaves the flow and hangs
+           under the pinned editor head (absolute inside .cap-sticky, so it
+           travels with it), down the left side; the module and the profile
+           offer move right to make room. It scrolls on its own when it is
+           taller than the window. Screen only, so print keeps the plain
+           flow. */
+        @media screen and (min-width: 880px) {
+            .cap-tabs {
+                position: absolute;
+                top: 100%; left: 0;
+                width: var(--cap-rail-w);
+                max-height: calc(100vh - var(--cap-head-h) - 48px);
+                max-height: calc(100dvh - var(--cap-head-h) - 48px);
+                overflow-x: hidden; overflow-y: auto;
+                flex-direction: column; gap: 2px;
+                white-space: normal;
+                /* room for the 3px focus ring inside the scroll box */
+                padding: 20px 8px 24px 16px;
+                background: transparent;
+                border-bottom: 0;
+            }
+            .cap-tab {
+                width: 100%;
+                min-height: 40px;
+                padding: 8px 12px;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .cap-offer-slot,
+            .cap-content {
+                max-width: calc(var(--cap-rail-w) + 1104px);
+                margin: 0;
+                padding-left: calc(var(--cap-rail-w) + 8px);
+                padding-right: 24px;
+            }
+            .cap-offer-slot { padding-top: 20px; }
+            .cap-offer-slot:empty { padding: 0; }
+            .cap-content { padding-top: 20px; }
+        }
+        @media screen and (min-width: 1280px) {
+            :root { --cap-rail-w: 240px; }
+        }
+
         /* ────────── Print stylesheet ──────────
            When printing from /clinical/packet/, hide all chrome and let
            the editor body flow as plain content. The PRIMARY export path
@@ -1398,8 +1516,6 @@
             }
         }
 
-        [data-theme="dark"] .cap-editor-head,
-        [data-theme="dark"] .cap-tabs,
         [data-theme="dark"] .cap-drawer,
         [data-theme="dark"] .cap-panel { background: var(--clx-bg-surface, #1a202c); }
         [data-theme="dark"] .cap-panel-head,
@@ -1415,15 +1531,9 @@
         [data-theme="dark"] .cap-clock-wrap { background: rgba(255, 255, 255, 0.04); }
         [data-theme="dark"] .cap-morse-opt.selected,
         [data-theme="dark"] .cap-braden-opt.selected { background: rgba(var(--clx-accent-rgb, 34, 168, 196), 0.12); }
-        [data-theme="dark"] .cap-save-status { border-color: transparent; }
-        [data-theme="dark"] .cap-sum-table thead th,
-        [data-theme="dark"] .cap-sum-table tbody th,
         [data-theme="dark"] .cap-labs-table thead th,
-        [data-theme="dark"] .cap-labs-group th,
-        [data-theme="dark"] .cap-pick-badge { background: rgba(255, 255, 255, 0.03); }
-        [data-theme="dark"] .cap-assess-tab,
+        [data-theme="dark"] .cap-labs-group th { background: rgba(255, 255, 255, 0.03); }
         [data-theme="dark"] .cap-word-opt { background: rgba(255, 255, 255, 0.04); }
-        [data-theme="dark"] .cap-assess-tab.active,
         [data-theme="dark"] .cap-word-opt.selected { background: rgba(var(--clx-accent-rgb, 34, 168, 196), 0.12); }
         [data-theme="dark"] .cap-h2t-region { background: rgba(255, 255, 255, 0.02); }
         [data-theme="dark"] .cap-h2t-prev { background: rgba(255, 255, 255, 0.03); }
