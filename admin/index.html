@@ -32,7 +32,6 @@
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             min-height: 100vh;
             min-height: 100dvh;
         }
@@ -40,45 +39,48 @@
         .btn {
             padding: 10px 20px;
             border: none;
-            border-radius: 8px;
-            font-size: 14px;
+            border-radius: var(--clx-radius-md);
+            font-size: var(--clx-type-sm);
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s;
         }
-        /* btn overrides — clinical-ui.css provides the base; only customize admin-specific variants here */
-        .btn-primary { background: var(--clx-accent, #0f7490) !important; color: var(--clx-accent-text) !important; border-color: var(--clx-accent, #0f7490) !important; }
-        .btn-primary:hover { background: var(--clx-accent-hover, #0c6478) !important; }
-        .btn-secondary { background: var(--clx-bg-surface-2, #f5f8fa) !important; color: var(--clx-text-primary, #1a2532) !important; border: 1px solid var(--clx-border, #d1dce8) !important; }
-        .btn-secondary:hover { background: var(--clx-bg-surface-3, #eef2f6) !important; }
-        .btn-sm { padding: 5px 12px !important; font-size: 12px !important; }
+        /* btn overrides: clinical-ui.css provides the base; only admin-specific variants here */
+        .btn-secondary { background: var(--clx-bg-surface) !important; color: var(--clx-text-primary) !important; border: 1px solid var(--clx-border-field) !important; }
+        .btn-secondary:hover { background: var(--clx-bg-hover) !important; }
         /* Admin-only variants (kept out of clinical-ui.css: apa defines its own solid .btn-success) */
-        .btn-warning { background: var(--clx-warning-bg, #fffbeb) !important; color: var(--clx-warning-text, #92400e) !important; border: 1px solid var(--clx-warning, #d97706) !important; }
+        .btn-warning { background: var(--clx-warning-bg) !important; color: var(--clx-warning-text) !important; border: 1px solid var(--clx-warning) !important; }
         .btn-warning:hover { filter: brightness(0.95); }
-        .btn-success { background: var(--clx-success-bg, #ecfdf5) !important; color: var(--clx-success-text, #065f46) !important; border: 1px solid var(--clx-success, #059669) !important; }
+        .btn-success { background: var(--clx-success-bg) !important; color: var(--clx-success-text) !important; border: 1px solid var(--clx-success) !important; }
         .btn-success:hover { filter: brightness(0.95); }
+        /* Destructive actions outside the Danger Zone: an outline, so the solid red fill stays reserved for the zone */
+        .btn.btn-danger-outline { background: var(--clx-bg-surface); color: var(--clx-danger); border: 1px solid var(--clx-danger); }
+        .btn.btn-danger-outline:hover { background: var(--clx-danger-bg); color: var(--clx-danger-text); }
+        .btn-wide { width: 100%; justify-content: center; gap: 10px; }
 
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr)); gap: 20px; }
         .card {
-            background: var(--clx-bg-surface, #ffffff);
-            border: 1px solid var(--clx-border, #d1dce8);
-            border-radius: 10px;
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border);
+            border-radius: var(--clx-radius-lg);
             overflow: hidden;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            box-shadow: var(--clx-shadow-sm);
         }
+        .card.is-full { grid-column: 1 / -1; }
         .card-header {
-            background: var(--clx-bg-surface-2, #f5f8fa);
-            color: var(--clx-text-primary, #1a2532);
-            border-bottom: 1px solid var(--clx-border, #d1dce8);
+            background: var(--clx-bg-surface-2);
+            color: var(--clx-text-primary);
+            border-bottom: 1px solid var(--clx-border);
             padding: 12px 16px;
             font-weight: 600;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-radius: 10px 10px 0 0;
+            gap: 8px;
+            flex-wrap: wrap;
         }
         .card-body { padding: 16px 20px; max-height: 280px; overflow-y: auto; }
         .card-body.tall { max-height: 350px; }
+        .card-body.is-open { max-height: none; overflow: visible; }
 
         .user-item {
             display: flex;
@@ -86,46 +88,74 @@
             align-items: flex-start;
             gap: 10px;
             padding: 10px 14px;
-            border-bottom: 1px solid var(--clx-border, #e2e8f0);
+            border-bottom: 1px solid var(--clx-border);
             transition: background 0.15s;
         }
-        .user-item:hover { background: var(--clx-accent-subtle, #e0f2f8); }
+        .user-item:hover { background: var(--clx-bg-hover); }
         .user-item:last-child { border-bottom: none; }
         .user-avatar {
             width: 36px; height: 36px; border-radius: 50%;
-            background: var(--clx-accent, #0f7490); color: var(--clx-accent-text);
+            background: var(--clx-quiet); color: var(--clx-quiet-text);
             display: flex; align-items: center; justify-content: center;
-            font-size: 13px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+            font-size: var(--clx-type-sm); font-weight: 700; flex-shrink: 0; margin-top: 1px;
         }
         .user-info { flex: 1 1 200px; min-width: 0; }
-        .user-name { font-weight: 600; font-size: 14px; color: var(--clx-text-primary, #1a2532); }
-        .user-email { font-size: 12px; color: var(--clx-text-secondary, #4a5568); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-name { font-weight: 600; font-size: var(--clx-type-base); color: var(--clx-text-primary); }
+        .user-email { font-size: var(--clx-type-xs); color: var(--clx-text-secondary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-email.is-danger { color: var(--clx-danger); }
         .user-badges { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
-        .user-badge {
-            display: inline-block; padding: 1px 7px; border-radius: 10px;
-            font-size: 10px; font-weight: 600; letter-spacing: 0.3px;
-        }
-        .badge-role { background: var(--clx-bg-surface-2, #f5f8fa); color: var(--clx-text-secondary, #4a5568); border: 1px solid var(--clx-border, #d1dce8); }
-        .badge-approved { background: var(--clx-success-bg, #ecfdf5); color: var(--clx-success-text, #065f46); }
-        .badge-pending { background: var(--clx-warning-bg, #fffbeb); color: var(--clx-warning-text, #92400e); }
-        .badge-banned { background: var(--clx-danger-bg, #fef2f2); color: var(--clx-danger-text, #991b1b); }
         .user-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; flex: 0 1 auto; justify-content: flex-end; max-width: 100%; }
+        .user-actions .btn { white-space: nowrap; }
         .user-actions select { min-width: 150px; max-width: 100%; }
+
+        /* Status badges: the shared .pill classes, one colour per meaning
+           (success = done/approved/sent, warning = pending/needs attention,
+           danger = banned/failed/high, info = in progress/admin, neutral = everything else) */
+        .pill { letter-spacing: 0.02em; }
 
         /* Form rows: wrap instead of squeezing; stack on phones */
         .phrase-add-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr) auto; gap: 10px; margin-bottom: 20px; }
         .phrase-add-row input { min-width: 0; width: 100%; box-sizing: border-box; }
         .ticket-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 12px; }
 
+        /* Fields: border, padding, colours and size come from the shared input rules */
+        .adm-input { width: 100%; min-width: 0; font-family: inherit; }
+        .adm-input.is-mono { font-family: var(--clx-font-mono); }
+        .adm-input.is-inline { width: auto; }
+        .adm-input.is-order { width: 84px; }
+        textarea.adm-input { resize: vertical; line-height: 1.5; }
+        .adm-field-label { display: block; margin-bottom: 4px; font-size: var(--clx-type-xs); font-weight: 600; color: var(--clx-text-secondary); }
+        .adm-field-label.is-caps { text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+        .adm-req { color: var(--clx-danger); }
+        .adm-form-stack { display: flex; flex-direction: column; gap: 12px; }
+        .adm-form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+        .adm-form-row > .grow { flex: 1 1 160px; min-width: 0; }
+        .adm-check-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: var(--clx-type-sm); line-height: 1.4; color: var(--clx-text-primary); }
+        .adm-check-row input { margin-top: 2px; flex-shrink: 0; accent-color: var(--clx-accent); }
+        .adm-check-box { padding: 10px 12px; background: var(--clx-bg-surface-2); border-radius: var(--clx-radius-md); border: 1px solid var(--clx-border); }
+        .adm-btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .adm-btn-row.is-end { justify-content: flex-end; margin-top: 20px; }
+        .adm-btn-row.is-split { justify-content: space-between; }
+        .adm-mt { margin-top: 12px; }
+        .adm-mb { margin-bottom: 12px; }
+
         .stat-box {
             text-align: center;
             padding: 16px 12px;
-            background: var(--clx-bg-surface-2, #f5f8fa);
-            border-radius: 12px;
-            border: 1px solid var(--clx-border, #e2e8f0);
+            background: var(--clx-bg-surface);
+            border-radius: var(--clx-radius-lg);
+            border: 1px solid var(--clx-border);
+            border-left: 3px solid var(--clx-accent);
+            cursor: pointer;
         }
-        .stat-number { font-size: 32px; font-weight: 700; color: var(--clx-accent, #0f7490); }
-        .stat-label { font-size: 11px; font-weight: 600; color: var(--clx-text-secondary, #4a5568); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-box:hover { background: var(--clx-bg-hover); }
+        .stat-box.is-danger { border-left-color: var(--clx-danger); }
+        .stat-box.is-warn { border-left-color: var(--clx-warning); }
+        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+        .stat-number { font-family: var(--clx-font-display); font-size: var(--clx-type-2xl); font-weight: 700; color: var(--clx-accent); font-variant-numeric: tabular-nums; }
+        .stat-number.is-danger { color: var(--clx-danger); }
+        .stat-number.is-warn { color: var(--clx-warning); }
+        .stat-label { font-size: var(--clx-type-xs); font-weight: 600; color: var(--clx-text-secondary); margin-top: 4px; }
 
         .login-overlay {
             position: fixed;
@@ -137,72 +167,64 @@
             z-index: 1000;
         }
         .login-box {
-            background: var(--clx-bg-surface, #ffffff);
-            border: 1px solid var(--clx-border, #d1dce8);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border);
             padding: 40px;
-            border-radius: 12px;
+            border-radius: var(--clx-radius-lg);
             text-align: center;
             max-width: 400px;
             width: 90%;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            box-shadow: var(--clx-shadow-lg);
         }
-        .login-box h2 { margin-bottom: 20px; color: var(--clx-accent, #0f7490); }
-        .login-box input {
-            width: 100%;
-            padding: 15px;
-            border: 1px solid var(--clx-border, #d1dce8);
-            border-radius: 8px;
-            font-size: 16px;
-            margin-bottom: 15px;
-            background: var(--clx-bg-surface, #ffffff);
-            color: var(--clx-text-primary, #1a2532);
-        }
-        .login-box input:focus { outline: none; border-color: var(--clx-accent, #0f7490); }
+        .login-box h2 { margin-bottom: 12px; color: var(--clx-text-primary); }
+        .login-box p { color: var(--clx-text-secondary); margin-bottom: 20px; }
+        .adm-or { margin: 16px 0; font-size: var(--clx-type-xs); color: var(--clx-text-muted); display: flex; align-items: center; gap: 10px; }
+        .adm-or::before, .adm-or::after { content: ''; flex: 1; border-top: 1px solid var(--clx-border); }
+        .adm-back-link { display: block; margin-top: 20px; color: var(--clx-link); font-size: var(--clx-type-sm); text-decoration: underline; }
 
         .empty-state {
             text-align: center;
-            padding: 40px;
+            padding: 32px 16px;
             color: var(--clx-text-muted);
         }
-        .empty-state .icon { font-size: 48px; margin-bottom: 10px; }
         .updated-label {
-            font-size: 11px;
-            color: var(--clx-text-muted, #718096);
+            font-size: var(--clx-type-xs);
+            color: var(--clx-text-muted);
             margin-left: 8px;
-        }
-        .updated-label.muted {
-            color: var(--clx-text-muted, #718096);
         }
 
         .refresh-btn {
             background: none;
             border: none;
-            color: var(--clx-text-secondary, #64748b);
+            color: var(--clx-text-secondary);
             cursor: pointer;
-            font-size: 18px;
-            opacity: 0.8;
-            transition: opacity 0.2s;
+            font-size: var(--clx-type-lg);
+            min-width: 32px;
+            min-height: 32px;
+            border-radius: var(--clx-radius-md);
         }
-        .refresh-btn:hover { opacity: 1; color: var(--clx-accent, #0f7490); }
+        .refresh-btn:hover { color: var(--clx-accent); background: var(--clx-bg-hover); }
 
         .action-bar {
-            background: var(--clx-bg-surface, #ffffff);
-            border: 1px solid var(--clx-border, #d1dce8);
-            border-radius: 8px;
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border);
+            border-radius: var(--clx-radius-md);
             padding: 12px 16px;
             margin-bottom: 16px;
             display: flex;
-            gap: 8px;
+            gap: 8px 18px;
             flex-wrap: wrap;
             align-items: center;
         }
-        .action-bar label { font-weight: 600; color: var(--clx-text-secondary, #4a5568); font-size: 12px; }
+        .adm-status-item { font-size: var(--clx-type-xs); color: var(--clx-text-secondary); }
+        .adm-meta { font-size: var(--clx-type-xs); color: var(--clx-text-muted); }
+        .adm-title-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 
         /* ========== ADMIN SECTIONED NAV ========== */
         .admin-tabs {
             display: flex;
             gap: 2px;
-            border-bottom: 2px solid var(--clx-border, #d1dce8);
+            border-bottom: 1px solid var(--clx-border);
             margin-bottom: 16px;
             overflow-x: auto;
             scrollbar-width: none;
@@ -210,14 +232,14 @@
         .admin-tabs::-webkit-scrollbar { display: none; }
         .admin-tab {
             padding: 10px 16px;
-            font-size: 13px;
+            font-size: var(--clx-type-sm);
             font-weight: 600;
             cursor: pointer;
             border: none;
             background: none;
-            color: var(--clx-text-muted, #718096);
+            color: var(--clx-text-muted);
             border-bottom: 3px solid transparent;
-            margin-bottom: -2px;
+            margin-bottom: -1px;
             font-family: inherit;
             transition: color 0.15s;
             white-space: nowrap;
@@ -225,20 +247,23 @@
             align-items: center;
             gap: 6px;
         }
-        .admin-tab:hover { color: var(--clx-text-primary, #1a2532); }
+        .admin-tab:hover { color: var(--clx-text-primary); }
         .admin-tab.active {
-            color: var(--clx-accent, #0f7490);
-            border-bottom-color: var(--clx-accent, #0f7490);
+            color: var(--clx-text-primary);
+            border-bottom-color: var(--clx-accent);
         }
+        .admin-tab.is-danger { color: var(--clx-danger); }
+        .admin-tab.is-danger.active { border-bottom-color: var(--clx-danger); }
         .tab-badge {
-            background: var(--clx-danger, #dc2626);
-            color: white;
-            font-size: 10px;
-            padding: 1px 6px;
-            border-radius: 10px;
+            background: var(--clx-danger-solid);
+            color: var(--clx-danger-solid-text);
+            font-size: var(--clx-type-xs);
+            padding: 0 6px;
+            border-radius: 999px;
             font-weight: 700;
             min-width: 18px;
             text-align: center;
+            font-variant-numeric: tabular-nums;
         }
         .admin-section { display: none; }
         .admin-section.active { display: block; }
@@ -253,9 +278,9 @@
             gap: 8px;
         }
         .admin-section-hdr h2 {
-            font-size: 16px;
+            font-size: var(--clx-type-lg);
             font-weight: 700;
-            color: var(--clx-text-primary, #1a2532);
+            color: var(--clx-text-primary);
             margin: 0;
         }
         .admin-section-actions {
@@ -264,10 +289,132 @@
             flex-wrap: wrap;
             align-items: center;
         }
+        .adm-jump { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+        .adm-log-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; max-height: none; }
+        .btn.adm-log-btn { padding: 16px 12px; flex-direction: column; gap: 4px; text-align: center; justify-content: center; }
+        .adm-log-title { font-weight: 600; }
+        .adm-log-sub { font-size: var(--clx-type-xs); color: var(--clx-text-muted); font-weight: 400; }
 
-        @media (max-width: 600px) {
-            .admin-tab { padding: 9px 12px; font-size: 12px; }
-        }
+        /* ========== DANGER ZONE ========== */
+        .adm-danger-zone { border: 1px solid var(--clx-danger); border-radius: var(--clx-radius-lg); background: var(--clx-bg-surface); overflow: hidden; }
+        .adm-danger-head { padding: 12px 16px; background: var(--clx-danger-bg); color: var(--clx-danger-text); border-bottom: 1px solid var(--clx-danger); }
+        .adm-danger-head h3 { font-size: var(--clx-type-base); font-weight: 700; margin: 0; color: inherit; }
+        .adm-danger-head p { font-size: var(--clx-type-sm); margin-top: 2px; }
+        .adm-danger-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; }
+        .adm-danger-row + .adm-danger-row { border-top: 1px solid var(--clx-border); }
+        .adm-danger-text { flex: 1 1 260px; min-width: 0; }
+        .adm-danger-text strong { display: block; font-size: var(--clx-type-sm); color: var(--clx-text-primary); }
+        .adm-danger-text span { font-size: var(--clx-type-xs); color: var(--clx-text-secondary); }
+        .adm-danger-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; flex: 1 1 260px; }
+        .adm-danger-ctl .adm-input { flex: 1 1 180px; width: auto; }
+        /* A danger group inside a card or modal toolbar: set apart by a rule */
+        .adm-danger-group { display: inline-flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-left: 10px; border-left: 1px solid var(--clx-border); }
+
+        /* ========== TABLES ==========
+           A framed block that scrolls sideways on its own, so the page never does.
+           Header type, padding, zebra and hover are the shared table rules. */
+        .adm-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--clx-border); border-radius: var(--clx-radius-md); background: var(--clx-bg-surface); }
+        .adm-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        .adm-table th { text-align: left; color: var(--clx-text-secondary); }
+        .adm-table td { color: var(--clx-text-primary); }
+        .adm-table .c { text-align: center; }
+        .adm-table .r { text-align: right; }
+        .adm-table .nowrap { white-space: nowrap; }
+        .adm-table .strong { font-weight: 600; }
+        .adm-table .muted { color: var(--clx-text-muted); }
+        .adm-table .sub { display: block; font-size: var(--clx-type-xs); color: var(--clx-text-muted); }
+        .adm-table .preview { max-width: 220px; color: var(--clx-text-secondary); }
+        .adm-table .shrink { width: 1%; white-space: nowrap; }
+        .adm-table .shrink .adm-btn-row { flex-wrap: nowrap; }
+        .adm-table tr.is-invalid td:first-child { box-shadow: inset 3px 0 0 var(--clx-danger); }
+        .adm-table tr.is-link { cursor: pointer; }
+        .adm-table-foot { text-align: center; margin-top: 12px; color: var(--clx-text-muted); font-size: var(--clx-type-xs); }
+        .adm-mono { font-family: var(--clx-font-mono); font-size: var(--clx-type-xs); }
+        .adm-code { font-family: var(--clx-font-mono); background: var(--clx-quiet); color: var(--clx-quiet-text); padding: 1px 6px; border-radius: var(--clx-radius-sm); }
+        .adm-err-text { display: block; color: var(--clx-danger); font-size: var(--clx-type-xs); }
+        .adm-muted { color: var(--clx-text-muted); }
+
+        /* Notices and states. Sage = quiet/all clear; warning/danger chips for problems */
+        .adm-notice { padding: 10px 12px; border-radius: var(--clx-radius-md); background: var(--clx-quiet); color: var(--clx-quiet-text); font-size: var(--clx-type-sm); line-height: 1.5; }
+        .adm-notice strong { color: inherit; }
+        .adm-notice.is-warn { background: var(--clx-warning-bg); color: var(--clx-warning-text); border-left: 3px solid var(--clx-warning); }
+        .adm-notice.is-mb { margin-bottom: 16px; }
+        .adm-notice-title { display: block; font-weight: 700; font-size: var(--clx-type-base); }
+        .adm-notice p + p, .adm-notice-title + p { margin-top: 4px; }
+        .adm-card-note { padding: 8px 16px; background: var(--clx-quiet); color: var(--clx-quiet-text); font-size: var(--clx-type-xs); }
+        .adm-card-note a { color: inherit; text-decoration: underline; }
+        .adm-state { text-align: center; padding: 20px; color: var(--clx-text-secondary); }
+        .adm-state p + p, .adm-state p + .btn { margin-top: 10px; }
+        .adm-err-title { color: var(--clx-danger); font-weight: 700; }
+        .adm-state-big { font-size: var(--clx-type-lg); font-weight: 700; color: var(--clx-text-primary); }
+
+        /* Stats strip (notification log) */
+        .adm-stats { background: var(--clx-bg-surface-2); padding: 14px; border-radius: var(--clx-radius-md); margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: center; text-align: center; }
+        .adm-stat-num { font-size: var(--clx-type-xl); font-weight: 700; color: var(--clx-accent); font-variant-numeric: tabular-nums; }
+        .adm-stat-num.is-ok { color: var(--clx-success); }
+        .adm-stat-num.is-bad { color: var(--clx-danger); }
+        .adm-stat-label { font-size: var(--clx-type-xs); color: var(--clx-text-secondary); }
+
+        /* Client error cards */
+        .adm-err-card { background: var(--clx-bg-surface-2); border-left: 3px solid var(--clx-danger); border-radius: var(--clx-radius-md); padding: 10px 14px; margin-bottom: 8px; }
+        .adm-err-card.is-rejection { border-left-color: var(--clx-info); }
+        .adm-err-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; font-size: var(--clx-type-xs); color: var(--clx-text-muted); }
+        .adm-err-msg { font-family: var(--clx-font-mono); font-size: var(--clx-type-xs); color: var(--clx-text-primary); word-break: break-word; margin-bottom: 6px; }
+        .adm-err-meta { font-size: var(--clx-type-xs); color: var(--clx-text-muted); display: flex; flex-wrap: wrap; gap: 12px; }
+        .adm-err-card details { margin-top: 6px; }
+        .adm-err-card summary { cursor: pointer; font-size: var(--clx-type-xs); color: var(--clx-text-secondary); }
+        .adm-err-card pre { font-family: var(--clx-font-mono); font-size: var(--clx-type-xs); background: var(--clx-bg-surface); padding: 8px; border-radius: var(--clx-radius-sm); overflow-x: auto; margin-top: 4px; }
+        .adm-err-foot { margin-top: 6px; text-align: right; }
+
+        /* ========== AD-HOC MODALS ==========
+           display stays inline (the JS opens and closes them through style.display) */
+        .adm-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto; }
+        .adm-modal-box { max-width: 900px; margin: 20px auto; background: var(--clx-bg-surface); border: 1px solid var(--clx-border); border-radius: var(--clx-radius-lg); overflow: hidden; box-shadow: var(--clx-shadow-xl); }
+        .adm-modal-box.is-sm { max-width: 480px; margin-top: 60px; }
+        .adm-modal-box.is-md { max-width: 700px; }
+        .adm-modal-box.is-lg { max-width: 1000px; }
+        .adm-modal-box.is-xl { max-width: 1100px; }
+        .adm-modal-title { margin: 0; font-size: var(--clx-type-lg); }
+        .adm-modal-title .adm-count { font-weight: 400; font-size: var(--clx-type-sm); color: var(--clx-text-muted); }
+        .adm-modal-sub { margin: 4px 0 0; font-size: var(--clx-type-xs); font-weight: 400; color: var(--clx-text-muted); }
+        .adm-modal-body { padding: 20px; max-height: 65vh; overflow-y: auto; }
+        .adm-modal-bar { padding: 10px 20px; background: var(--clx-bg-surface-2); border-bottom: 1px solid var(--clx-border); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+        .adm-modal-bar .adm-input.grow { flex: 1 1 240px; width: auto; }
+        .adm-modal-foot { padding: 12px 20px; text-align: center; border-top: 1px solid var(--clx-border); }
+        .adm-count { font-size: var(--clx-type-xs); font-weight: 400; color: var(--clx-text-muted); }
+
+        /* Shared-dialog modals (ticket, feedback, admin sign-in) */
+        #itTicketDetailModal { z-index: 9200; }
+        #feedbackReviewModal { z-index: 9100; }
+        #itTicketDetailModal .bsn-confirm-modal { max-width: 560px; }
+        #feedbackReviewModal .bsn-confirm-modal { max-width: 640px; max-height: 90vh; overflow-y: auto; }
+        #firebaseAuthModal .bsn-confirm-modal { max-width: 420px; }
+        .adm-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+        .adm-dialog-title { font-size: var(--clx-type-lg); font-weight: 700; }
+        .adm-x { background: none; border: none; font-size: var(--clx-type-xl); line-height: 1; cursor: pointer; color: var(--clx-text-muted); min-width: 36px; min-height: 36px; border-radius: var(--clx-radius-md); }
+        .adm-x:hover { color: var(--clx-text-primary); background: var(--clx-bg-hover); }
+        .adm-dialog-meta { font-size: var(--clx-type-xs); color: var(--clx-text-muted); margin-bottom: 14px; display: flex; gap: 12px; flex-wrap: wrap; }
+        .adm-message-box { background: var(--clx-bg-surface-2); border: 1px solid var(--clx-border); border-radius: var(--clx-radius-md); padding: 12px; font-size: var(--clx-type-sm); line-height: 1.6; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; margin-bottom: 14px; color: var(--clx-text-primary); font-family: inherit; }
+        .adm-message-box.is-tall { max-height: 280px; margin-bottom: 0; }
+        .adm-field { margin-bottom: 14px; }
+        .adm-field-pair { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+        .adm-field-pair > div { flex: 1 1 160px; }
+
+        /* Banners */
+        .adm-banner { position: fixed; top: 0; left: 0; right: 0; padding: 12px 20px; text-align: center; font-weight: 600; font-size: var(--clx-type-sm); }
+        .adm-banner.is-alert { background: var(--clx-danger-solid); color: var(--clx-danger-solid-text); z-index: 10000; }
+        .adm-banner.is-fyi { background: var(--clx-warning-bg); color: var(--clx-warning-text); border-bottom: 1px solid var(--clx-warning); z-index: 9999; }
+        .adm-banner-tag { position: absolute; right: 15px; font-size: var(--clx-type-xs); font-weight: 700; letter-spacing: 0.05em; }
+
+        /* Roles + data explorer */
+        .adm-role-form { padding: 12px; background: var(--clx-bg-surface-2); border-radius: var(--clx-radius-md); margin-bottom: 12px; border: 1px solid var(--clx-border); }
+        .adm-filter-bar { padding: 10px 16px; border-bottom: 1px solid var(--clx-border); background: var(--clx-bg-surface-2); }
+        .adm-filter-bar .adm-btn-row { margin-top: 8px; }
+        .adm-quick-label { font-size: var(--clx-type-xs); color: var(--clx-text-muted); }
+        #fbExplorerStatus { font-size: var(--clx-type-xs); color: var(--clx-text-muted); margin: 10px 0 6px; }
+        #fbExplorerJson { min-height: 280px; }
+        #globalPhrasesList { max-height: 300px; overflow-y: auto; }
+        #addUserModal .adm-notice { margin-bottom: 16px; }
 
         /* ========== USER DIAGNOSTICS SLIDE-IN PANEL ========== */
         .diag-panel-backdrop {
@@ -280,13 +427,13 @@
             position: fixed;
             top: 0; right: 0; bottom: 0;
             width: 480px; max-width: 100vw;
-            background: var(--clx-bg-surface, #fff);
-            border-left: 1px solid var(--clx-border, #d1dce8);
+            background: var(--clx-bg-surface);
+            border-left: 1px solid var(--clx-border);
             z-index: 1501;
             overflow-y: auto;
             transform: translateX(100%);
             transition: transform 0.25s ease;
-            box-shadow: -4px 0 24px rgba(0,0,0,0.15);
+            box-shadow: var(--clx-shadow-xl);
         }
         .diag-panel.open { transform: translateX(0); }
         .diag-panel-hdr {
@@ -297,35 +444,42 @@
             display: flex; justify-content: space-between; align-items: center;
             z-index: 5;
         }
+        .diag-who { min-width: 0; flex: 1; }
+        .diag-who-name { font-size: var(--clx-type-base); font-weight: 700; color: var(--clx-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .diag-who-sub { font-size: var(--clx-type-xs); color: var(--clx-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .diag-panel-body { padding: 16px 18px; }
         .diag-section {
             background: var(--clx-bg-surface-2);
             border: 1px solid var(--clx-border);
-            border-radius: 8px;
+            border-radius: var(--clx-radius-md);
             padding: 12px 14px;
             margin-bottom: 12px;
         }
+        .diag-section.is-warn { border-left: 3px solid var(--clx-warning); }
+        .diag-section.is-warn h4 { color: var(--clx-warning-text); }
         .diag-section h4 {
-            font-size: 11px;
+            font-size: var(--clx-type-xs);
             text-transform: uppercase;
-            color: var(--clx-text-muted);
+            color: var(--clx-text-secondary);
             margin: 0 0 8px;
             letter-spacing: 0.06em;
             font-weight: 700;
         }
+        .diag-section p { font-size: var(--clx-type-sm); color: var(--clx-text-secondary); }
+        .diag-section p.is-danger { color: var(--clx-danger); }
         .diag-row {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
             padding: 5px 0;
-            font-size: 13px;
+            font-size: var(--clx-type-sm);
             gap: 12px;
             border-bottom: 1px dashed var(--clx-border);
         }
         .diag-row:last-child { border-bottom: none; }
         .diag-row strong {
-            color: var(--clx-text-muted);
-            font-size: 11px;
+            color: var(--clx-text-secondary);
+            font-size: var(--clx-type-xs);
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
@@ -335,36 +489,49 @@
             color: var(--clx-text-primary);
             text-align: right;
             word-break: break-word;
+            font-variant-numeric: tabular-nums;
         }
+        .diag-list { font-size: var(--clx-type-xs); }
+        .diag-list > div { padding: 5px 0; border-bottom: 1px solid var(--clx-border); }
+        .diag-list .adm-mono, .diag-list .adm-muted { font-size: var(--clx-type-xs); }
+        .diag-item { font-size: var(--clx-type-xs); padding: 3px 0; }
+        .diag-actions { display: grid; gap: 8px; }
         .user-info { cursor: pointer; }
-        .user-info:hover .user-name { color: var(--clx-accent); text-decoration: underline; }
+        .user-info:hover .user-name { color: var(--clx-link); text-decoration: underline; }
 
         /* ========== MOBILE RESPONSIVE ========== */
         @media (max-width: 600px) {
-            .grid { grid-template-columns: 1fr !important; gap: 14px; }
-            .stat-grid { grid-template-columns: repeat(2, 1fr) !important; }
-            .stat-number { font-size: 24px; }
+            .admin-tab { padding: 9px 12px; }
+            .grid { gap: 14px; }
+            .stat-grid { grid-template-columns: repeat(2, 1fr); }
+            .stat-number { font-size: var(--clx-type-xl); }
             .stat-box { padding: 12px 10px; }
             .card-body { padding: 12px 14px; }
-            .card-header { padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
+            .card-header { padding: 10px 14px; }
             .card-header div { flex-wrap: wrap; }
             .user-item { flex-direction: column; align-items: flex-start; gap: 8px; }
+            /* In a column the 200px flex-basis became a height and left a gap above the buttons */
+            .user-info { flex: 0 0 auto; width: 100%; }
             .user-actions { width: 100%; justify-content: flex-start; }
             .login-box { padding: 24px 20px; }
+            .adm-modal { padding: 8px; }
+            .adm-modal-body { padding: 14px; }
+            .adm-danger-group { padding-left: 0; border-left: 0; }
         }
         @media (max-width: 480px) {
             .action-bar { gap: 6px; padding: 10px 12px; }
             .phrase-add-row { grid-template-columns: 1fr; }
             .user-actions select { flex: 1 1 100%; }
             /* App-like flush layout */
-            .container { padding: 0 8px !important; max-width: 100% !important; }
+            .container { padding: 0 8px; max-width: 100%; }
         }
 
         /* Touch targets: admin controls are small on desktop, but need 44px on touch screens */
         @media (pointer: coarse) {
             #adminContent .btn, #adminContent button.btn-sm, #firebaseAuthModal .btn,
             #adminContent input[type="text"], #adminContent input[type="email"], #adminContent input[type="number"],
-            #adminContent select, .bsn-modal-overlay select { min-height: 44px; }
+            #adminContent select, .bsn-modal-overlay select, .refresh-btn, .adm-x { min-height: 44px; }
+            .refresh-btn, .adm-x { min-width: 44px; }
         }
 
     </style>
@@ -420,13 +587,13 @@
     </nav>
     <!-- clx-nav:end -->
     <!-- Alert/FYI Banners -->
-    <div id="alertBanner" style="display: none; position: fixed; top: 0; left: 0; right: 0; background: #dc2626; color: white; padding: 12px 20px; text-align: center; font-weight: 600; font-size: 14px; z-index: 10000;">
+    <div id="alertBanner" class="adm-banner is-alert" style="display: none;">
         <span id="alertText"></span>
-        <span style="position: absolute; right: 15px; font-size: 11px; opacity: 0.8;">⚠️ ALERT</span>
+        <span class="adm-banner-tag">ALERT</span>
     </div>
-    <div id="fyiBanner" style="display: none; position: fixed; top: 0; left: 0; right: 0; background: #d97706; color: #1a1a2e; padding: 12px 20px; text-align: center; font-weight: 600; font-size: 14px; z-index: 9999;">
+    <div id="fyiBanner" class="adm-banner is-fyi" style="display: none;">
         <span id="fyiText"></span>
-        <span style="position: absolute; right: 15px; font-size: 11px; opacity: 0.7;">ℹ️ FYI</span>
+        <span class="adm-banner-tag">FYI</span>
     </div>
     <style>
         body.has-alert { padding-top: 50px; }
@@ -438,16 +605,14 @@
     <div id="loginOverlay" class="login-overlay">
         <div class="login-box">
             <h2>Admin Access</h2>
-            <p id="adminGateMessage" style="color: #666; margin-bottom: 20px;">Sign in with an admin account to continue.</p>
-            <button class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;" onclick="firebaseGoogleSignIn()">
+            <p id="adminGateMessage">Sign in with an admin account to continue.</p>
+            <button class="btn btn-primary btn-wide" onclick="firebaseGoogleSignIn()">
                 <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
                 Sign in with Google
             </button>
-            <div style="margin: 16px 0; font-size: 12px; color: #999; display: flex; align-items: center; gap: 10px;">
-                <hr style="flex: 1; border: none; border-top: 1px solid #ddd;"><span>or</span><hr style="flex: 1; border: none; border-top: 1px solid #ddd;">
-            </div>
-            <button class="btn btn-secondary" style="width: 100%;" onclick="openFirebaseAuthModal()">Sign in with Email</button>
-            <a href="/" style="display: block; margin-top: 20px; color: #666; font-size: 14px;">Back to Login</a>
+            <div class="adm-or"><span>or</span></div>
+            <button class="btn btn-secondary btn-wide" onclick="openFirebaseAuthModal()">Sign in with Email</button>
+            <a href="/" class="adm-back-link">Back to Login</a>
         </div>
     </div>
 
@@ -455,70 +620,68 @@
     <div class="clx-shell">
     <!-- Main content -->
     <main class="clx-main" id="main" role="main" tabindex="-1">
-        <div class="clx-page-title-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="clx-page-title-bar adm-title-bar">
             <div>
                 <h1 class="clx-page-title">Admin Panel</h1>
                 <p class="clx-page-subtitle">Manage users and site settings</p>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <span id="firebaseAuthStatus" style="font-size:12px;color:var(--clx-text-muted,#718096);"></span>
+            <div class="adm-btn-row">
+                <span id="firebaseAuthStatus" class="adm-meta"></span>
                 <button class="btn btn-secondary btn-sm" onclick="window.location.href='/app/'">Back to App</button>
                 <button class="btn btn-secondary btn-sm" onclick="logout()">Logout</button>
             </div>
         </div>
 
         <!-- Admin Status -->
-        <div class="action-bar" id="adminStatusPanel" style="justify-content: space-between;">
-            <div style="display: flex; gap: 18px; flex-wrap: wrap; align-items: center;">
-                <div style="font-size: 12px; color: var(--clx-text-secondary);">
-                    <strong>Admin:</strong> <span id="adminUiStatus">Unknown</span>
-                </div>
-                <div style="font-size: 12px; color: var(--clx-text-secondary);">
-                    <strong>Auth:</strong> <span id="adminFirebaseStatus">Not signed in</span>
-                </div>
+        <div class="action-bar" id="adminStatusPanel">
+            <div class="adm-status-item">
+                <strong>Admin:</strong> <span id="adminUiStatus">Unknown</span>
+            </div>
+            <div class="adm-status-item">
+                <strong>Auth:</strong> <span id="adminFirebaseStatus">Not signed in</span>
             </div>
         </div>
 
         <!-- Sub-nav: tabbed sections -->
         <div class="admin-tabs" role="tablist" id="adminTabs">
-            <button class="admin-tab active" data-section="dashboard" onclick="showAdminSection('dashboard')" role="tab">📊 Dashboard</button>
-            <button class="admin-tab" data-section="users" onclick="showAdminSection('users')" role="tab">👥 Users</button>
-            <button class="admin-tab" data-section="tickets" onclick="showAdminSection('tickets')" role="tab">🎫 Tickets <span class="tab-badge" id="tabBadgeTickets" style="display:none;">0</span></button>
-            <button class="admin-tab" data-section="logs" onclick="showAdminSection('logs')" role="tab">📜 Logs</button>
-            <button class="admin-tab" data-section="tools" onclick="showAdminSection('tools')" role="tab">🛠️ Tools</button>
-            <button class="admin-tab admin-only" data-section="danger" onclick="showAdminSection('danger')" role="tab">⚠️ Danger</button>
+            <button class="admin-tab active" data-section="dashboard" onclick="showAdminSection('dashboard')" role="tab">Dashboard</button>
+            <button class="admin-tab" data-section="users" onclick="showAdminSection('users')" role="tab">Users</button>
+            <button class="admin-tab" data-section="tickets" onclick="showAdminSection('tickets')" role="tab">Tickets <span class="tab-badge" id="tabBadgeTickets" style="display:none;">0</span></button>
+            <button class="admin-tab" data-section="logs" onclick="showAdminSection('logs')" role="tab">Logs</button>
+            <button class="admin-tab" data-section="tools" onclick="showAdminSection('tools')" role="tab">Tools</button>
+            <button class="admin-tab admin-only is-danger" data-section="danger" onclick="showAdminSection('danger')" role="tab">Danger zone</button>
         </div>
 
         <!-- ===== SECTION: DASHBOARD ===== -->
         <div class="admin-section active" data-section="dashboard">
             <div class="admin-section-hdr">
-                <h2>📊 At-a-glance</h2>
+                <h2>At a glance</h2>
                 <div class="admin-section-actions">
                     <button class="btn btn-primary btn-sm" onclick="refreshAll()">Refresh All</button>
                 </div>
             </div>
-            <div class="stat-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px;">
-                <div class="stat-box" style="border-left: 3px solid var(--clx-accent, #0f7490); cursor:pointer;" onclick="showAdminSection('users')">
+            <div class="stat-grid">
+                <div class="stat-box" onclick="showAdminSection('users')">
                     <div class="stat-number" id="statRegistered">0</div>
                     <div class="stat-label">Registered</div>
                 </div>
-                <div class="stat-box" style="border-left: 3px solid #dc3545; cursor:pointer;" onclick="showAdminSection('users')">
-                    <div class="stat-number" id="statBanned" style="color: #dc3545;">0</div>
+                <div class="stat-box is-danger" onclick="showAdminSection('users')">
+                    <div class="stat-number is-danger" id="statBanned">0</div>
                     <div class="stat-label">Banned</div>
                 </div>
-                <div class="stat-box" style="border-left: 3px solid #e67e22; cursor:pointer;" onclick="showAdminSection('tickets')">
-                    <div class="stat-number" id="statOpenTickets" style="color: #e67e22;">0</div>
+                <div class="stat-box is-warn" onclick="showAdminSection('tickets')">
+                    <div class="stat-number is-warn" id="statOpenTickets">0</div>
                     <div class="stat-label">Open Tickets</div>
                 </div>
             </div>
             <div class="card">
                 <div class="card-header"><span>Quick Jump</span></div>
-                <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('users')">👥 Manage Users &amp; Roles</button>
-                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('tickets')">🎫 Review Tickets</button>
-                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('logs')">📜 View Logs</button>
-                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('tools')">🛠️ Tools &amp; Config</button>
-                    <button class="btn btn-secondary btn-sm admin-only" onclick="showAdminSection('danger')">⚠️ Danger Zone</button>
+                <div class="card-body adm-jump">
+                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('users')">Manage Users &amp; Roles</button>
+                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('tickets')">Review Tickets</button>
+                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('logs')">View Logs</button>
+                    <button class="btn btn-secondary btn-sm" onclick="showAdminSection('tools')">Tools &amp; Config</button>
+                    <button class="btn btn-danger-outline btn-sm admin-only" onclick="showAdminSection('danger')">Danger Zone</button>
                 </div>
             </div>
         </div>
@@ -526,160 +689,165 @@
         <!-- ===== SECTION: DANGER ===== -->
         <div class="admin-section admin-only" data-section="danger">
             <div class="admin-section-hdr">
-                <h2 style="color:var(--clx-danger-text,#991b1b);">⚠️ Danger Zone</h2>
+                <h2>Danger Zone</h2>
             </div>
-            <div class="card" style="border-left: 4px solid var(--clx-danger,#dc2626);">
-                <div class="card-header" style="background:var(--clx-danger-bg,#fef2f2);color:var(--clx-danger-text,#991b1b);border-bottom-color:var(--clx-danger,#dc2626);">
-                    <span>High-impact actions</span>
+            <section class="adm-danger-zone" aria-labelledby="dangerZoneTitle">
+                <div class="adm-danger-head">
+                    <h3 id="dangerZoneTitle">High-impact actions</h3>
+                    <p>These actions are irreversible. Each one prompts for confirmation. Use only when needed.</p>
                 </div>
-                <div class="card-body">
-                    <p style="font-size: 12px; color: var(--clx-text-muted); margin-bottom: 12px;">
-                        These actions are irreversible. Each one prompts for confirmation. Use only when needed.
-                    </p>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
-                        <button class="btn btn-danger btn-sm" onclick="clearAppCache()">🗑️ Clear Cache</button>
-                        <div style="grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                            <input id="purgeUserSearch" type="text" placeholder="Purge user everywhere (name/email/uid)" style="flex: 1; min-width: 180px; padding: 8px 10px; border: 1px solid var(--clx-border); border-radius: 8px; font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
-                            <button class="btn btn-danger btn-sm" onclick="purgeUserEverywhere()">Purge User</button>
-                        </div>
+                <div class="adm-danger-row">
+                    <div class="adm-danger-text">
+                        <strong>Clear app cache</strong>
+                        <span>Clears cached files in this browser only, then reloads.</span>
+                    </div>
+                    <div class="adm-danger-ctl">
+                        <button class="btn btn-danger btn-sm" onclick="clearAppCache()">Clear Cache</button>
                     </div>
                 </div>
-            </div>
+                <div class="adm-danger-row">
+                    <div class="adm-danger-text">
+                        <strong>Purge a user everywhere</strong>
+                        <span>Deletes their saved notes, profile and ban record. Find them by name, email or UID.</span>
+                    </div>
+                    <div class="adm-danger-ctl">
+                        <input id="purgeUserSearch" class="adm-input" type="text" placeholder="Purge user everywhere (name/email/uid)" aria-label="User to purge (name, email or UID)">
+                        <button class="btn btn-danger btn-sm" onclick="purgeUserEverywhere()">Purge User</button>
+                    </div>
+                </div>
+            </section>
         </div>
 
         <!-- Login History Modal -->
-        <div id="loginHistoryModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 900px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="loginHistoryModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box">
                 <div class="card-header">
-                    <h2 style="margin: 0; font-size: 18px;">Login History</h2>
-                    <div style="display: flex; gap: 10px;">
+                    <h2 class="adm-modal-title">Login History</h2>
+                    <div class="adm-btn-row">
                         <button class="btn btn-secondary btn-sm" onclick="exportLoginHistory()">Export CSV</button>
-                        <button class="btn btn-danger btn-sm" onclick="clearAllLoginHistory()">Clear All</button>
                         <button class="btn btn-secondary btn-sm" onclick="closeLoginHistory()">Close</button>
+                        <span class="adm-danger-group"><button class="btn btn-danger-outline btn-sm" onclick="clearAllLoginHistory()">Clear All</button></span>
                     </div>
                 </div>
                 <!-- Bulk Actions Bar -->
-                <div id="loginHistoryBulkBar" style="display: none; padding: 10px 20px; background: var(--clx-accent-subtle); border-bottom: 1px solid var(--clx-border); justify-content: space-between; align-items: center;">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <div id="loginHistoryBulkBar" class="adm-modal-bar" style="display: none;">
+                    <label class="adm-check-row">
                         <input type="checkbox" id="selectAllLoginHistory" onchange="toggleSelectAllLoginHistory()">
-                        <span style="font-size: 13px; font-weight: 600;">Select All</span>
+                        <strong>Select All</strong>
                     </label>
-                    <button id="deleteSelectedBtn" class="btn btn-danger btn-sm" onclick="deleteSelectedLoginHistory()" style="display: none;">Delete Selected (<span id="selectedCount">0</span>)</button>
+                    <button id="deleteSelectedBtn" class="btn btn-danger-outline btn-sm" onclick="deleteSelectedLoginHistory()" style="display: none;">Delete Selected (<span id="selectedCount">0</span>)</button>
                 </div>
-                <div id="loginHistoryContent" style="padding: 20px; max-height: 60vh; overflow-y: auto;">
+                <div id="loginHistoryContent" class="adm-modal-body">
                     <p>Loading...</p>
                 </div>
-                <div style="padding: 12px 20px; text-align: center; border-top: 1px solid var(--clx-border);">
-                    <button id="loadMoreLoginBtn" onclick="loadLoginHistory(true)" style="display: none; background: var(--clx-accent); color: var(--clx-accent-text); border: none; padding: 8px 24px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">Load More</button>
+                <div class="adm-modal-foot">
+                    <button id="loadMoreLoginBtn" class="btn btn-primary btn-sm" onclick="loadLoginHistory(true)" style="display: none;">Load More</button>
                 </div>
             </div>
         </div>
 
         <!-- Export History Modal -->
-        <div id="exportHistoryModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 900px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="exportHistoryModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box">
                 <div class="card-header">
-                    <h2 style="margin: 0; font-size: 18px;">Document Export History</h2>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <select id="exportHistoryUserFilter" onchange="filterExportHistory()" style="padding: 6px 10px; border-radius: 6px; border: 1px solid var(--clx-border); background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                    <h2 class="adm-modal-title">Document Export History</h2>
+                    <div class="adm-btn-row">
+                        <select id="exportHistoryUserFilter" class="adm-input is-inline" onchange="filterExportHistory()" aria-label="Filter by user">
                             <option value="all">All Users</option>
                         </select>
                         <button class="btn btn-secondary btn-sm" onclick="exportExportHistoryCSV()">Export CSV</button>
                         <button class="btn btn-secondary btn-sm" onclick="closeExportHistory()">Close</button>
                     </div>
                 </div>
-                <div id="exportHistoryContent" style="padding: 20px; max-height: 60vh; overflow-y: auto;">
+                <div id="exportHistoryContent" class="adm-modal-body">
                     <p>Loading...</p>
                 </div>
             </div>
         </div>
 
         <!-- Notification Log Modal -->
-        <div id="notificationLogModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 1000px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="notificationLogModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box is-lg">
                 <div class="card-header">
                     <div>
-                        <h2 style="margin: 0; font-size: 18px;">📧 Email Notification Log</h2>
-                        <p style="margin: 4px 0 0 0; font-size: 12px; font-weight: 400; color: var(--clx-text-muted);">Track registration email notifications sent to admin</p>
+                        <h2 class="adm-modal-title">Email Notification Log</h2>
+                        <p class="adm-modal-sub">Track registration email notifications sent to admin</p>
                     </div>
-                    <div style="display: flex; gap: 10px;">
-                        <button class="btn btn-secondary btn-sm" onclick="refreshNotificationLog()">🔄 Refresh</button>
+                    <div class="adm-btn-row">
+                        <button class="btn btn-secondary btn-sm" onclick="refreshNotificationLog()">Refresh</button>
                         <button class="btn btn-secondary btn-sm" onclick="closeNotificationLog()">Close</button>
                     </div>
                 </div>
-                <div id="notificationLogContent" style="padding: 20px; max-height: 65vh; overflow-y: auto;">
+                <div id="notificationLogContent" class="adm-modal-body">
                     <p>Loading...</p>
                 </div>
             </div>
         </div>
 
         <!-- Pending Welcome Emails Modal -->
-        <div id="pendingWelcomeModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 900px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="pendingWelcomeModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box">
                 <div class="card-header">
                     <div>
-                        <h2 style="margin: 0; font-size: 18px;">📬 Pending Welcome Emails</h2>
-                        <p style="margin: 4px 0 0 0; font-size: 12px; font-weight: 400; color: var(--clx-text-muted);">Users whose welcome email failed or was not yet sent</p>
+                        <h2 class="adm-modal-title">Pending Welcome Emails</h2>
+                        <p class="adm-modal-sub">Users whose welcome email failed or was not yet sent</p>
                     </div>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <button class="btn btn-primary btn-sm" onclick="sendAllPendingWelcomeEmails()">📤 Send All Now</button>
-                        <button class="btn btn-secondary btn-sm" onclick="refreshPendingWelcomeEmails()">🔄 Refresh</button>
+                    <div class="adm-btn-row">
+                        <button class="btn btn-primary btn-sm" onclick="sendAllPendingWelcomeEmails()">Send All Now</button>
+                        <button class="btn btn-secondary btn-sm" onclick="refreshPendingWelcomeEmails()">Refresh</button>
                         <button class="btn btn-secondary btn-sm" onclick="closePendingWelcomeEmails()">Close</button>
                     </div>
                 </div>
-                <div id="pendingWelcomeContent" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+                <div id="pendingWelcomeContent" class="adm-modal-body">
                     <p>Loading...</p>
                 </div>
             </div>
         </div>
 
         <!-- Smart Phrases Modal -->
-        <div id="smartPhrasesModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 700px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="smartPhrasesModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box is-md">
                 <div class="card-header">
-                    <h2 style="margin: 0; font-size: 18px;">Manage Smart Phrases</h2>
+                    <h2 class="adm-modal-title">Manage Smart Phrases</h2>
                     <button class="btn btn-secondary btn-sm" onclick="closeSmartPhrases()">Close</button>
                 </div>
-                <div style="padding: 20px;">
-                    <p style="color: var(--clx-text-secondary); margin-bottom: 15px;">Add custom smart phrases that all users can use. Shortcuts start with a period (e.g., .custom)</p>
+                <div class="adm-modal-body">
+                    <p class="adm-mb">Add custom smart phrases that all users can use. Shortcuts start with a period (e.g., .custom)</p>
                     <div class="phrase-add-row">
-                        <input type="text" id="newPhraseShortcut" placeholder=".shortcut" style="padding: 10px; border: 1px solid var(--clx-border); border-radius: 6px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
-                        <input type="text" id="newPhraseText" placeholder="Expansion text..." style="padding: 10px; border: 1px solid var(--clx-border); border-radius: 6px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                        <input type="text" id="newPhraseShortcut" class="adm-input is-mono" placeholder=".shortcut" aria-label="Shortcut">
+                        <input type="text" id="newPhraseText" class="adm-input" placeholder="Expansion text..." aria-label="Expansion text">
                         <button class="btn btn-primary" onclick="addGlobalPhrase()">Add</button>
                     </div>
-                    <div id="globalPhrasesList" style="max-height: 300px; overflow-y: auto;">
-                        <p style="color: var(--clx-text-muted);">Custom phrases will appear here.</p>
+                    <div id="globalPhrasesList">
+                        <p class="adm-muted">Custom phrases will appear here.</p>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Add User Modal -->
-        <div id="addUserModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 480px; margin: 60px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="addUserModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box is-sm">
                 <div class="card-header">
-                    <h2 style="margin: 0; font-size: 18px;">+ Add User</h2>
+                    <h2 class="adm-modal-title">Add User</h2>
                     <button class="btn btn-secondary btn-sm" onclick="closeAddUserModal()" aria-label="Close">✕</button>
                 </div>
-                <div style="padding: 20px;">
-                    <p style="font-size: 12px; color: var(--clx-text-secondary); margin: 0 0 16px; padding: 10px 12px; background: var(--clx-accent-subtle); border-radius: 6px; border-left: 3px solid var(--clx-accent);">
+                <div class="adm-modal-body">
+                    <p class="adm-notice">
                         This creates a Firebase profile only. The user must visit the <strong>registration page</strong> to set their own password and activate their account.
                     </p>
-                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div class="adm-form-stack">
                         <div>
-                            <label style="font-size: 12px; font-weight: 600; color: var(--clx-text-primary); display: block; margin-bottom: 4px;">Display Name <span style="color:#dc3545;">*</span></label>
-                            <input type="text" id="addUserName" placeholder="e.g. Jane Smith"
-                                style="width: 100%; padding: 9px 11px; border: 1px solid var(--clx-border); border-radius: 7px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary); box-sizing: border-box;">
+                            <label class="adm-field-label" for="addUserName">Display Name <span class="adm-req">*</span></label>
+                            <input type="text" id="addUserName" class="adm-input" placeholder="e.g. Jane Smith">
                         </div>
                         <div>
-                            <label style="font-size: 12px; font-weight: 600; color: var(--clx-text-primary); display: block; margin-bottom: 4px;">Email <span style="color:#dc3545;">*</span></label>
-                            <input type="email" id="addUserEmail" placeholder="e.g. jane@example.com"
-                                style="width: 100%; padding: 9px 11px; border: 1px solid var(--clx-border); border-radius: 7px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary); box-sizing: border-box;">
+                            <label class="adm-field-label" for="addUserEmail">Email <span class="adm-req">*</span></label>
+                            <input type="email" id="addUserEmail" class="adm-input" placeholder="e.g. jane@example.com">
                         </div>
                         <div>
-                            <label style="font-size: 12px; font-weight: 600; color: var(--clx-text-primary); display: block; margin-bottom: 4px;">Role</label>
-                            <select id="addUserRole"
-                                style="width: 100%; padding: 9px 11px; border: 1px solid var(--clx-border); border-radius: 7px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary); box-sizing: border-box;">
+                            <label class="adm-field-label" for="addUserRole">Role</label>
+                            <select id="addUserRole" class="adm-input">
                                 <option value="RN Student">RN Student</option>
                                 <option value="Instructor">Instructor</option>
                                 <option value="RN">RN</option>
@@ -687,16 +855,16 @@
                                 <option value="Other">Other</option>
                             </select>
                         </div>
-                        <div style="padding: 10px 12px; background: var(--clx-bg-surface-2); border-radius: 7px; border: 1px solid var(--clx-border);">
-                            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
-                                <input type="checkbox" id="addUserSendEmail" checked style="margin-top: 2px; width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; accent-color: var(--clx-accent);">
-                                <span style="font-size: 12px; color: var(--clx-text-primary); line-height: 1.4;">
+                        <div class="adm-check-box">
+                            <label class="adm-check-row">
+                                <input type="checkbox" id="addUserSendEmail" checked>
+                                <span>
                                     <strong>Send welcome email</strong> — notifies the user with instructions to register and create their password at <em>bendbsn.com</em>
                                 </span>
                             </label>
                         </div>
                     </div>
-                    <div style="display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end;">
+                    <div class="adm-btn-row is-end">
                         <button class="btn btn-secondary" onclick="closeAddUserModal()">Cancel</button>
                         <button class="btn btn-primary" onclick="submitAddUser()">Add User</button>
                     </div>
@@ -707,7 +875,7 @@
         <!-- ===== SECTION: USERS ===== -->
         <div class="admin-section" data-section="users">
             <div class="admin-section-hdr">
-                <h2>👥 Users</h2>
+                <h2>Users</h2>
                 <div class="admin-section-actions">
                     <button class="btn btn-secondary btn-sm" onclick="refreshAll()">Refresh</button>
                 </div>
@@ -717,43 +885,43 @@
             <div class="card">
                 <div class="card-header">
                     <span>Banned Users</span>
-                    <div style="display: flex; gap: 10px; align-items: center;">
+                    <div class="adm-btn-row">
                         <span class="updated-label" id="bannedUsersUpdated">Updated —</span>
-                        <button class="refresh-btn" onclick="loadBannedUsers()">&#x21bb;</button>
+                        <button class="refresh-btn" onclick="loadBannedUsers()" aria-label="Refresh banned users">&#x21bb;</button>
                     </div>
                 </div>
                 <div class="card-body" id="bannedUsersList">
                     <div class="empty-state">
-                        <div class="icon">&#128683;</div>
                         <p>No banned users</p>
                     </div>
                 </div>
             </div>
 
             <!-- Registered Users -->
-            <div class="card" style="grid-column: 1 / -1;">
+            <div class="card is-full">
                 <div class="card-header">
-                    <span>Registered Users <span id="registeredUsersCountBadge" style="font-size:11px;font-weight:400;color:var(--clx-text-muted);"></span></span>
-                    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <span>Registered Users <span id="registeredUsersCountBadge" class="adm-count"></span></span>
+                    <div class="adm-btn-row">
                         <span class="updated-label muted" id="registeredUsersUpdated">Updated —</span>
                         <button class="btn btn-sm btn-success" onclick="openAddUserModal()" title="Manually add a user">+ Add User</button>
-                        <button class="refresh-btn" onclick="loadRegisteredUsers()">&#x21bb;</button>
+                        <button class="refresh-btn" onclick="loadRegisteredUsers()" aria-label="Refresh registered users">&#x21bb;</button>
                     </div>
                 </div>
-                <div style="padding: 8px 15px; background: var(--clx-accent-subtle); font-size: 11px; color: var(--clx-accent);">
-                    <strong>Note:</strong> Users are loaded from Firebase. To delete Firebase Auth accounts, go to <a href="https://console.firebase.google.com/project/bendbsn-17377/authentication/users" target="_blank" style="color: var(--clx-accent);">Firebase Console → Authentication</a>
+                <div class="adm-card-note">
+                    <strong>Note:</strong> Users are loaded from Firebase. To delete Firebase Auth accounts, go to <a href="https://console.firebase.google.com/project/bendbsn-17377/authentication/users" target="_blank">Firebase Console → Authentication</a>
                 </div>
-                <div style="padding: 10px 15px; border-bottom: 1px solid var(--clx-border); background: var(--clx-bg-surface-2);">
+                <div class="adm-filter-bar">
                     <input
                         type="text"
                         id="registeredUserSearch"
                         placeholder="Search by name, email, or username..."
                         oninput="filterRegisteredUsers()"
-                        style="width: 100%; padding: 8px 10px; border: 1px solid var(--clx-border); border-radius: 8px; font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);"
+                        class="adm-input"
+                        aria-label="Search users"
                     >
-                    <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center;">
+                    <div class="adm-btn-row">
                         <select id="registeredUsersRoleSelect" onchange="registeredUsersRoleFilter=this.value;filterRegisteredUsers()"
-                            style="padding: 5px 8px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                            class="adm-input is-inline" aria-label="Filter by role">
                             <option value="">All Roles</option>
                             <option value="student_nurse">Student Nurse (any year)</option>
                             <option value="student_nurse:Year 1">Student Nurse — Year 1</option>
@@ -767,19 +935,18 @@
                             <option value="unset">— Unset / Other</option>
                         </select>
                         <select id="registeredUsersStatusSelect" onchange="registeredUsersStatusFilter=this.value;filterRegisteredUsers()"
-                            style="padding: 5px 8px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                            class="adm-input is-inline" aria-label="Filter by status">
                             <option value="">All Statuses</option>
                             <option value="approved">Approved</option>
                             <option value="pending">Pending</option>
                             <option value="banned">Banned</option>
                         </select>
-                        <button class="btn btn-secondary btn-sm" onclick="exportUsersCSV()">⬇ Export CSV</button>
-                        <button class="btn btn-sm btn-danger" onclick="bulkDeleteFilteredUsers()">Delete Filtered</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportUsersCSV()">Export CSV</button>
+                        <span class="adm-danger-group"><button class="btn btn-sm btn-danger-outline" onclick="bulkDeleteFilteredUsers()">Delete Filtered</button></span>
                     </div>
                 </div>
                 <div class="card-body tall" id="registeredUsersList">
                     <div class="empty-state">
-                        <div class="icon">&#128100;</div>
                         <p>Loading...</p>
                     </div>
                 </div>
@@ -790,7 +957,7 @@
         <!-- ===== SECTION: TOOLS ===== -->
         <div class="admin-section" data-section="tools">
             <div class="admin-section-hdr">
-                <h2>🛠️ Tools &amp; Configuration</h2>
+                <h2>Tools &amp; Configuration</h2>
                 <div class="admin-section-actions">
                     <button class="btn btn-secondary btn-sm" onclick="showSmartPhrases()">Smart Phrases</button>
                     <button class="btn btn-secondary btn-sm" onclick="normalizeUserRoles()">Normalize Roles</button>
@@ -799,76 +966,76 @@
             </div>
             <div class="grid">
             <!-- Role Configuration -->
-            <div class="card" style="grid-column: span 2;">
+            <div class="card is-full">
                 <div class="card-header">
                     <span>Role Configuration</span>
-                    <div style="display: flex; gap: 8px; align-items: center;">
+                    <div class="adm-btn-row">
                         <button class="btn btn-secondary btn-sm" onclick="showAddRoleForm()">+ Add Role</button>
-                        <button class="refresh-btn" onclick="loadRoles()">&#x21bb;</button>
+                        <button class="refresh-btn" onclick="loadRoles()" aria-label="Refresh roles">&#x21bb;</button>
                     </div>
                 </div>
-                <div class="card-body" style="max-height: none; overflow: visible;">
-                    <div id="roleEditForm" style="display:none; padding: 12px; background: var(--clx-accent-subtle); border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--clx-border);">
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
-                            <div style="flex: 1; min-width: 160px;">
-                                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Label</label>
-                                <input type="text" id="roleFormLabel" placeholder="e.g., RN" style="width: 100%; padding: 7px 10px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                <div class="card-body is-open">
+                    <div id="roleEditForm" class="adm-role-form" style="display:none;">
+                        <div class="adm-form-row">
+                            <div class="grow">
+                                <label class="adm-field-label" for="roleFormLabel">Label</label>
+                                <input type="text" id="roleFormLabel" class="adm-input" placeholder="e.g., RN">
                             </div>
-                            <div style="flex: 1; min-width: 160px;">
-                                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Role ID (auto if blank)</label>
-                                <input type="text" id="roleFormId" placeholder="e.g., rn" style="width: 100%; padding: 7px 10px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 13px; font-family: monospace; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                            <div class="grow">
+                                <label class="adm-field-label" for="roleFormId">Role ID (auto if blank)</label>
+                                <input type="text" id="roleFormId" class="adm-input is-mono" placeholder="e.g., rn">
                             </div>
                             <div>
-                                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Order</label>
-                                <input type="number" id="roleFormOrder" value="99" min="1" max="99" inputmode="numeric" style="width: 84px; padding: 7px 10px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                                <label class="adm-field-label" for="roleFormOrder">Order</label>
+                                <input type="number" id="roleFormOrder" class="adm-input is-order" value="99" min="1" max="99" inputmode="numeric">
                             </div>
                         </div>
-                        <div style="margin-top: 10px;">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
+                        <div class="adm-mt">
+                            <label class="adm-check-row">
                                 <input type="checkbox" id="roleFormRequiresYear" onchange="toggleRoleYearOptions()">
                                 Requires year level
                             </label>
                         </div>
-                        <div id="roleFormYearSection" style="display:none; margin-top: 10px;">
-                            <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Year Options (comma-separated)</label>
-                            <input type="text" id="roleFormYearOptions" placeholder="Year 1, Year 2, Year 3, Year 4" style="width: 100%; padding: 7px 10px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 13px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
+                        <div id="roleFormYearSection" class="adm-mt" style="display:none;">
+                            <label class="adm-field-label" for="roleFormYearOptions">Year Options (comma-separated)</label>
+                            <input type="text" id="roleFormYearOptions" class="adm-input" placeholder="Year 1, Year 2, Year 3, Year 4">
                         </div>
-                        <div style="margin-top: 12px; display: flex; gap: 8px;">
+                        <div class="adm-btn-row adm-mt">
                             <button class="btn btn-sm btn-primary" onclick="saveRoleForm()">Save</button>
                             <button class="btn btn-sm btn-secondary" onclick="hideRoleForm()">Cancel</button>
                         </div>
                         <input type="hidden" id="roleFormEditId" value="">
                     </div>
-                    <div id="rolesList"><div class="empty-state"><div class="icon">&#128101;</div><p>Loading roles...</p></div></div>
+                    <div id="rolesList"><div class="empty-state"><p>Loading roles...</p></div></div>
                 </div>
             </div>
 
             <!-- Firebase Data Explorer -->
-            <div class="card" style="grid-column: 1 / -1;">
+            <div class="card is-full">
                 <div class="card-header">
-                    <span>🔎 Firebase Data Explorer</span>
-                    <span style="font-size:11px;color:var(--clx-text-muted);">Read/write any RTDB path</span>
+                    <span>Firebase Data Explorer</span>
+                    <span class="adm-count">Read/write any RTDB path</span>
                 </div>
-                <div class="card-body">
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
-                        <div style="flex:1;min-width:240px;">
-                            <label style="font-size:11px;font-weight:600;color:var(--clx-text-muted);text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:4px;">Path</label>
-                            <input type="text" id="fbExplorerPath" placeholder="e.g. userProfiles/abc123 or appConfig/roles" style="width:100%;padding:8px 10px;border:1px solid var(--clx-border);border-radius:6px;font-family:monospace;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);" onkeydown="if(event.key==='Enter'){event.preventDefault();fbExplorerLoad();}">
+                <div class="card-body is-open">
+                    <div class="adm-form-row adm-mb">
+                        <div class="grow">
+                            <label class="adm-field-label is-caps" for="fbExplorerPath">Path</label>
+                            <input type="text" id="fbExplorerPath" class="adm-input is-mono" placeholder="e.g. userProfiles/abc123 or appConfig/roles" onkeydown="if(event.key==='Enter'){event.preventDefault();fbExplorerLoad();}">
                         </div>
                         <button class="btn btn-primary btn-sm" onclick="fbExplorerLoad()">Load</button>
                         <button class="btn btn-secondary btn-sm" onclick="fbExplorerSave()">Save</button>
-                        <button class="btn btn-danger btn-sm" onclick="fbExplorerDelete()">Delete</button>
+                        <span class="adm-danger-group"><button class="btn btn-danger-outline btn-sm" onclick="fbExplorerDelete()">Delete</button></span>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-                        <span style="font-size:11px;color:var(--clx-text-muted);align-self:center;">Quick:</span>
+                    <div class="adm-btn-row">
+                        <span class="adm-quick-label">Quick:</span>
                         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fbExplorerPath').value='userProfiles';fbExplorerLoad();">userProfiles</button>
                         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fbExplorerPath').value='appConfig/roles';fbExplorerLoad();">appConfig/roles</button>
                         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fbExplorerPath').value='announcements';fbExplorerLoad();">announcements</button>
                         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fbExplorerPath').value='userActions';fbExplorerLoad();">userActions</button>
                         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fbExplorerPath').value='clientErrors';fbExplorerLoad();">clientErrors</button>
                     </div>
-                    <div id="fbExplorerStatus" style="font-size:12px;color:var(--clx-text-muted);margin-bottom:6px;">Enter a path and click Load. Save writes JSON back. Delete removes the path entirely.</div>
-                    <textarea id="fbExplorerJson" style="width:100%;min-height:280px;padding:10px;border:1px solid var(--clx-border);border-radius:6px;font-family:monospace;font-size:12px;background:var(--clx-bg-surface);color:var(--clx-text-primary);resize:vertical;line-height:1.4;" placeholder="JSON output appears here after Load. Edit and Save to write back."></textarea>
+                    <div id="fbExplorerStatus">Enter a path and click Load. Save writes JSON back. Delete removes the path entirely.</div>
+                    <textarea id="fbExplorerJson" class="adm-input is-mono" aria-label="JSON at this path" placeholder="JSON output appears here after Load. Edit and Save to write back."></textarea>
                 </div>
             </div>
             </div><!-- /grid -->
@@ -877,7 +1044,7 @@
         <!-- ===== SECTION: TICKETS ===== -->
         <div class="admin-section" data-section="tickets">
             <div class="admin-section-hdr">
-                <h2>🎫 Tickets &amp; Submissions</h2>
+                <h2>Tickets &amp; Submissions</h2>
                 <div class="admin-section-actions">
                     <button class="btn btn-secondary btn-sm" onclick="loadTickets()">Refresh Tickets</button>
                     <button class="btn btn-secondary btn-sm" onclick="loadStudentSubmissions()">Refresh Submissions</button>
@@ -885,34 +1052,33 @@
             </div>
             <div class="grid">
             <!-- Student Submissions for Review -->
-            <div class="card" style="grid-column: 1 / -1;">
+            <div class="card is-full">
                 <div class="card-header">
                     <span>Student Submissions for Review</span>
-                    <div style="display:flex;gap:10px;align-items:center;">
+                    <div class="adm-btn-row">
                         <span class="updated-label" id="submissionsUpdated">Updated —</span>
-                        <button class="refresh-btn" onclick="loadStudentSubmissions()">&#x21bb;</button>
+                        <button class="refresh-btn" onclick="loadStudentSubmissions()" aria-label="Refresh submissions">&#x21bb;</button>
                     </div>
                 </div>
                 <div class="card-body tall" id="submissionsList">
                     <div class="empty-state">
-                        <div class="icon">&#128196;</div>
                         <p>Loading submissions...</p>
                     </div>
                 </div>
             </div>
 
             <!-- IT Tickets Card -->
-            <div class="card" id="ticketsPanelCard" style="grid-column: 1 / -1; margin-top:16px;">
-                <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
-                    <span>🎫 IT Tickets / Feedback</span>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <select id="ticketStatusFilter" onchange="loadTickets()" style="padding:4px 8px;border:1px solid var(--clx-border);border-radius:6px;font-size:12px;background:var(--clx-bg-surface);color:var(--clx-text-primary);">
+            <div class="card is-full" id="ticketsPanelCard">
+                <div class="card-header">
+                    <span>IT Tickets / Feedback</span>
+                    <div class="adm-btn-row">
+                        <select id="ticketStatusFilter" class="adm-input is-inline" onchange="loadTickets()" aria-label="Filter tickets by status">
                             <option value="all">All</option>
                             <option value="open">Open</option>
                             <option value="in_progress">In Progress</option>
                             <option value="done">Done</option>
                         </select>
-                        <button class="refresh-btn" onclick="loadTickets()">&#x21bb;</button>
+                        <button class="refresh-btn" onclick="loadTickets()" aria-label="Refresh tickets">&#x21bb;</button>
                     </div>
                 </div>
                 <div class="card-body" id="ticketsList">
@@ -925,86 +1091,81 @@
         <!-- ===== SECTION: LOGS ===== -->
         <div class="admin-section" data-section="logs">
             <div class="admin-section-hdr">
-                <h2>📜 Activity Logs</h2>
+                <h2>Activity Logs</h2>
             </div>
             <div class="card">
-                <div class="card-body" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
-                    <button class="btn btn-secondary" onclick="showLoginHistory()" style="padding:18px 12px; flex-direction:column; gap:4px; text-align:center;">
-                        <div style="font-size:24px;">🕒</div>
-                        <div style="font-weight:600;">Login History</div>
-                        <div style="font-size:11px; color:var(--clx-text-muted);">Who signed in, when, from where</div>
+                <div class="card-body adm-log-grid">
+                    <button class="btn btn-secondary adm-log-btn" onclick="showLoginHistory()">
+                        <div class="adm-log-title">Login History</div>
+                        <div class="adm-log-sub">Who signed in, when, from where</div>
                     </button>
-                    <button class="btn btn-secondary" onclick="showExportHistory()" style="padding:18px 12px; flex-direction:column; gap:4px; text-align:center;">
-                        <div style="font-size:24px;">📥</div>
-                        <div style="font-weight:600;">Export History</div>
-                        <div style="font-size:11px; color:var(--clx-text-muted);">Documents exported by users</div>
+                    <button class="btn btn-secondary adm-log-btn" onclick="showExportHistory()">
+                        <div class="adm-log-title">Export History</div>
+                        <div class="adm-log-sub">Documents exported by users</div>
                     </button>
-                    <button class="btn btn-secondary" onclick="showNotificationLog()" style="padding:18px 12px; flex-direction:column; gap:4px; text-align:center;">
-                        <div style="font-size:24px;">📧</div>
-                        <div style="font-weight:600;">Email Notification Log</div>
-                        <div style="font-size:11px; color:var(--clx-text-muted);">All admin/welcome emails sent</div>
+                    <button class="btn btn-secondary adm-log-btn" onclick="showNotificationLog()">
+                        <div class="adm-log-title">Email Notification Log</div>
+                        <div class="adm-log-sub">All admin/welcome emails sent</div>
                     </button>
-                    <button class="btn btn-secondary" onclick="showPendingWelcomeEmails()" style="padding:18px 12px; flex-direction:column; gap:4px; text-align:center;">
-                        <div style="font-size:24px;">📬</div>
-                        <div style="font-weight:600;">Pending Welcome Emails <span class="tab-badge" id="pendingEmailsBadge" style="display:none;">0</span></div>
-                        <div style="font-size:11px; color:var(--clx-text-muted);">Users still owed a welcome email</div>
+                    <button class="btn btn-secondary adm-log-btn" onclick="showPendingWelcomeEmails()">
+                        <div class="adm-log-title">Pending Welcome Emails <span class="tab-badge" id="pendingEmailsBadge" style="display:none;">0</span></div>
+                        <div class="adm-log-sub">Users still owed a welcome email</div>
                     </button>
-                    <button class="btn btn-secondary" onclick="showClientErrors()" style="padding:18px 12px; flex-direction:column; gap:4px; text-align:center;">
-                        <div style="font-size:24px;">🐛</div>
-                        <div style="font-weight:600;">Client Error Log <span class="tab-badge" id="clientErrorBadge" style="display:none;">0</span></div>
-                        <div style="font-size:11px; color:var(--clx-text-muted);">JS errors users hit but didn't report</div>
+                    <button class="btn btn-secondary adm-log-btn" onclick="showClientErrors()">
+                        <div class="adm-log-title">Client Error Log <span class="tab-badge" id="clientErrorBadge" style="display:none;">0</span></div>
+                        <div class="adm-log-sub">JS errors users hit but didn't report</div>
                     </button>
                 </div>
             </div>
         </div><!-- /section: logs -->
 
         <!-- Client Errors Modal -->
-        <div id="clientErrorsModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; padding: 20px; overflow-y: auto;">
-            <div style="max-width: 1100px; margin: 20px auto; background: var(--clx-bg-surface); border-radius: 12px; overflow: hidden;">
+        <div id="clientErrorsModal" class="adm-modal" style="display: none;">
+            <div class="adm-modal-box is-xl">
                 <div class="card-header">
-                    <h2 style="margin: 0; font-size: 18px;">🐛 Client Error Log <span id="clientErrorsCount" style="font-weight:400;font-size:13px;color:var(--clx-text-muted);"></span></h2>
-                    <div style="display:flex; gap:10px;">
-                        <button class="btn btn-danger btn-sm" onclick="clearAllClientErrors()">Clear All</button>
+                    <h2 class="adm-modal-title">Client Error Log <span id="clientErrorsCount" class="adm-count"></span></h2>
+                    <div class="adm-btn-row">
                         <button class="btn btn-secondary btn-sm" onclick="loadClientErrors()">Refresh</button>
                         <button class="btn btn-secondary btn-sm" onclick="closeClientErrors()">Close</button>
+                        <span class="adm-danger-group"><button class="btn btn-danger-outline btn-sm" onclick="clearAllClientErrors()">Clear All</button></span>
                     </div>
                 </div>
-                <div style="padding: 12px 20px; background: var(--clx-bg-surface-2); border-bottom: 1px solid var(--clx-border); display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                    <input type="text" id="clientErrorSearch" placeholder="Filter by message, email, or URL..." oninput="renderClientErrors()" style="flex:1;min-width:240px;padding: 7px 10px; border: 1px solid var(--clx-border); border-radius: 6px; font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);">
-                    <select id="clientErrorTypeFilter" onchange="renderClientErrors()" style="padding:7px 10px; border:1px solid var(--clx-border); border-radius:6px; font-size:12px; background:var(--clx-bg-surface); color:var(--clx-text-primary);">
+                <div class="adm-modal-bar">
+                    <input type="text" id="clientErrorSearch" class="adm-input grow" placeholder="Filter by message, email, or URL..." oninput="renderClientErrors()" aria-label="Filter errors">
+                    <select id="clientErrorTypeFilter" class="adm-input is-inline" onchange="renderClientErrors()" aria-label="Error type">
                         <option value="">All Types</option>
                         <option value="error">JS Errors</option>
                         <option value="unhandledrejection">Promise Rejections</option>
                     </select>
                 </div>
-                <div id="clientErrorsList" style="padding: 15px 20px; max-height: 70vh; overflow-y: auto;">
-                    <p style="color: var(--clx-text-muted);">Loading errors...</p>
+                <div id="clientErrorsList" class="adm-modal-body">
+                    <p class="adm-muted">Loading errors...</p>
                 </div>
             </div>
         </div>
 
     <!-- IT Ticket Detail Modal -->
-    <div id="itTicketDetailModal" class="bsn-modal-overlay" style="display:none;z-index:9200;" onclick="if(event.target===this)closeTicketDetail()">
-        <div class="bsn-confirm-modal" style="max-width:560px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                <h2 style="font-size:16px;font-weight:700;" id="ticketDetailTitle">Ticket</h2>
-                <button onclick="closeTicketDetail()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--clx-text-muted);">&times;</button>
+    <div id="itTicketDetailModal" class="bsn-modal-overlay" style="display:none;" onclick="if(event.target===this)closeTicketDetail()">
+        <div class="bsn-confirm-modal">
+            <div class="adm-dialog-head">
+                <h2 class="adm-dialog-title" id="ticketDetailTitle">Ticket</h2>
+                <button class="adm-x" onclick="closeTicketDetail()" aria-label="Close">&times;</button>
             </div>
-            <div id="ticketDetailMeta" style="font-size:12px;color:var(--clx-text-muted);margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;"></div>
-            <div style="background:var(--clx-bg-surface-2,#1e2b3a);border:1px solid var(--clx-border);border-radius:6px;padding:12px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;margin-bottom:14px;" id="ticketDetailMessage"></div>
+            <div id="ticketDetailMeta" class="adm-dialog-meta"></div>
+            <div class="adm-message-box" id="ticketDetailMessage"></div>
 
             <div class="ticket-detail-grid">
                 <div>
-                    <label style="font-size:11px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;">Status</label>
-                    <select id="ticketDetailStatus" style="width:100%;padding:7px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);">
+                    <label class="adm-field-label is-caps" for="ticketDetailStatus">Status</label>
+                    <select id="ticketDetailStatus" class="adm-input">
                         <option value="open">Open</option>
                         <option value="in_progress">In Progress</option>
                         <option value="done">Done</option>
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:11px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;">Phase</label>
-                    <select id="ticketDetailPhase" style="width:100%;padding:7px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);">
+                    <label class="adm-field-label is-caps" for="ticketDetailPhase">Phase</label>
+                    <select id="ticketDetailPhase" class="adm-input">
                         <option value="1">Phase 1 — Triage</option>
                         <option value="2">Phase 2 — In Work</option>
                         <option value="3">Phase 3 — Complete</option>
@@ -1012,14 +1173,14 @@
                 </div>
             </div>
 
-            <div style="margin-bottom:14px;">
-                <label style="font-size:11px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;">Admin Notes</label>
-                <textarea id="ticketDetailNotes" rows="3" placeholder="Internal notes, resolution steps..." style="width:100%;padding:8px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);resize:vertical;"></textarea>
+            <div class="adm-field">
+                <label class="adm-field-label is-caps" for="ticketDetailNotes">Admin Notes</label>
+                <textarea id="ticketDetailNotes" class="adm-input" rows="3" placeholder="Internal notes, resolution steps..."></textarea>
             </div>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <button class="btn btn-danger btn-sm" onclick="deleteTicket()">Delete</button>
-                <div style="display:flex;gap:8px;">
+            <div class="adm-btn-row is-split">
+                <button class="btn btn-danger-outline btn-sm" onclick="deleteTicket()">Delete</button>
+                <div class="adm-btn-row">
                     <button class="btn btn-secondary btn-sm" onclick="closeTicketDetail()">Cancel</button>
                     <button class="btn btn-primary btn-sm" onclick="saveTicketDetail()">Save Changes</button>
                 </div>
@@ -1028,36 +1189,36 @@
     </div>
 
     <!-- Feedback Review Modal -->
-    <div id="feedbackReviewModal" class="bsn-modal-overlay" style="display:none;z-index:9100;" onclick="if(event.target===this)closeFeedbackModal()">
-        <div class="bsn-confirm-modal" style="max-width:640px;max-height:90vh;overflow-y:auto;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                <h2 style="font-size:16px;font-weight:700;" id="feedbackModalTitle">Review Submission</h2>
-                <button onclick="closeFeedbackModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--clx-text-muted);">&times;</button>
+    <div id="feedbackReviewModal" class="bsn-modal-overlay" style="display:none;" onclick="if(event.target===this)closeFeedbackModal()">
+        <div class="bsn-confirm-modal">
+            <div class="adm-dialog-head">
+                <h2 class="adm-dialog-title" id="feedbackModalTitle">Review Submission</h2>
+                <button class="adm-x" onclick="closeFeedbackModal()" aria-label="Close">&times;</button>
             </div>
-            <div id="feedbackModalMeta" style="font-size:12px;color:var(--clx-text-muted);margin-bottom:12px;"></div>
-            <div style="margin-bottom:12px;">
-                <div style="font-size:12px;font-weight:700;color:var(--clx-text-secondary);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Note Content</div>
-                <pre id="feedbackModalContent" style="background:var(--clx-bg-surface-2);border:1px solid var(--clx-border);border-radius:6px;padding:12px;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;color:var(--clx-text-primary);font-family:inherit;"></pre>
+            <div id="feedbackModalMeta" class="adm-dialog-meta"></div>
+            <div class="adm-field">
+                <div class="adm-field-label is-caps">Note Content</div>
+                <pre id="feedbackModalContent" class="adm-message-box is-tall"></pre>
             </div>
-            <div style="margin-bottom:12px;">
-                <label style="font-size:12px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Instructor Feedback</label>
-                <textarea id="feedbackModalText" rows="4" placeholder="Write feedback for the student..." style="width:100%;padding:8px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);resize:vertical;"></textarea>
+            <div class="adm-field">
+                <label class="adm-field-label is-caps" for="feedbackModalText">Instructor Feedback</label>
+                <textarea id="feedbackModalText" class="adm-input" rows="4" placeholder="Write feedback for the student..."></textarea>
             </div>
-            <div style="display:flex;gap:12px;align-items:flex-end;margin-bottom:14px;">
-                <div style="flex:1;">
-                    <label style="font-size:12px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Score (0–100)</label>
-                    <input type="number" id="feedbackModalScore" min="0" max="100" placeholder="e.g. 87" style="width:100%;padding:7px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);">
+            <div class="adm-field-pair">
+                <div>
+                    <label class="adm-field-label is-caps" for="feedbackModalScore">Score (0–100)</label>
+                    <input type="number" id="feedbackModalScore" class="adm-input" min="0" max="100" placeholder="e.g. 87">
                 </div>
-                <div style="flex:1;">
-                    <label style="font-size:12px;font-weight:700;color:var(--clx-text-secondary);display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Pass / Fail</label>
-                    <select id="feedbackModalPassFail" style="width:100%;padding:7px 10px;border:1px solid var(--clx-border);border-radius:6px;font-size:13px;background:var(--clx-bg-surface);color:var(--clx-text-primary);">
+                <div>
+                    <label class="adm-field-label is-caps" for="feedbackModalPassFail">Pass / Fail</label>
+                    <select id="feedbackModalPassFail" class="adm-input">
                         <option value="">— Select —</option>
                         <option value="Pass">Pass</option>
                         <option value="Fail">Fail</option>
                     </select>
                 </div>
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <div class="adm-btn-row is-end">
                 <button class="btn btn-secondary btn-sm" onclick="closeFeedbackModal()">Cancel</button>
                 <button class="btn btn-primary btn-sm" onclick="saveFeedback()">Save Feedback</button>
             </div>
@@ -1070,22 +1231,20 @@
 
     <!-- Firebase Auth Modal -->
     <div id="firebaseAuthModal" class="bsn-modal-overlay" style="display:none;">
-        <div class="bsn-confirm-modal" style="max-width:420px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <h2 style="font-size: 18px;">Admin Sign In</h2>
-                <button onclick="closeFirebaseAuthModal()" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #666;">&times;</button>
+        <div class="bsn-confirm-modal">
+            <div class="adm-dialog-head">
+                <h2 class="adm-dialog-title">Admin Sign In</h2>
+                <button class="adm-x" onclick="closeFirebaseAuthModal()" aria-label="Close">&times;</button>
             </div>
-            <p style="font-size: 12px; color: #666; margin-bottom: 12px;">Sign in so admin actions can update Firebase data.</p>
-            <button class="btn btn-primary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px;" onclick="firebaseGoogleSignIn()">
+            <p class="adm-dialog-meta">Sign in so admin actions can update Firebase data.</p>
+            <button class="btn btn-primary btn-wide" onclick="firebaseGoogleSignIn()">
                 <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
                 Sign in with Google
             </button>
-            <div style="margin: 8px 0; font-size: 11px; color: #999; display: flex; align-items: center; gap: 8px;">
-                <hr style="flex: 1; border: none; border-top: 1px solid #ddd;"><span>or email</span><hr style="flex: 1; border: none; border-top: 1px solid #ddd;">
-            </div>
+            <div class="adm-or"><span>or email</span></div>
             <input type="email" id="firebaseAuthEmail" placeholder="Email" autocomplete="email">
             <input type="password" id="firebaseAuthPassword" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')firebaseAdminSignIn()">
-            <button class="btn btn-secondary" style="width: 100%;" onclick="firebaseAdminSignIn()">Sign In with Email</button>
+            <button class="btn btn-secondary btn-wide" onclick="firebaseAdminSignIn()">Sign In with Email</button>
         </div>
     </div>
 
@@ -1093,11 +1252,11 @@
     <div class="diag-panel-backdrop" id="diagPanelBackdrop" onclick="closeUserDiagnostics()"></div>
     <aside class="diag-panel" id="diagPanel" aria-hidden="true" inert aria-label="User diagnostics">
         <div class="diag-panel-hdr">
-            <div style="min-width:0;flex:1;">
-                <div style="font-size:14px; font-weight:700; color:var(--clx-text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="diagUserName">User</div>
-                <div style="font-size:11px; color:var(--clx-text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="diagUserEmail">—</div>
+            <div class="diag-who">
+                <div class="diag-who-name" id="diagUserName">User</div>
+                <div class="diag-who-sub" id="diagUserEmail">—</div>
             </div>
-            <button onclick="closeUserDiagnostics()" aria-label="Close" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--clx-text-muted);padding:0 4px;line-height:1;">&times;</button>
+            <button class="adm-x" onclick="closeUserDiagnostics()" aria-label="Close">&times;</button>
         </div>
         <div class="diag-panel-body" id="diagPanelBody">
             <div class="empty-state"><p>Loading...</p></div>
@@ -1290,12 +1449,12 @@
             const firebaseEl = document.getElementById('adminFirebaseStatus');
             if (adminUiEl) {
                 adminUiEl.textContent = isAdminVerified ? 'Active' : 'Inactive';
-                adminUiEl.style.color = isAdminVerified ? '#16a34a' : '#dc2626';
+                adminUiEl.style.color = isAdminVerified ? 'var(--clx-success)' : 'var(--clx-danger)';
             }
             if (firebaseEl) {
                 const user = auth.currentUser;
                 firebaseEl.textContent = user && user.email ? user.email : 'Not signed in';
-                firebaseEl.style.color = user && user.email ? '#16a34a' : '#dc2626';
+                firebaseEl.style.color = user && user.email ? 'var(--clx-success)' : 'var(--clx-danger)';
             }
         }
 
@@ -1462,7 +1621,7 @@
                 updateLastUpdated('bannedUsersUpdated');
 
                 if (!snapshot.exists() || count === 0) {
-                    container.innerHTML = '<div class="empty-state"><div class="icon">&#9989;</div><p>No banned users</p></div>';
+                    container.innerHTML = '<p class="adm-notice">No banned users</p>';
                     return;
                 }
 
@@ -1474,7 +1633,7 @@
                         <div class="user-item">
                             <div class="user-info">
                                 <span class="user-name">${escapeHtml(data.username)}</span>
-                                <div class="user-email" style="color: var(--clx-danger-text, #991b1b);">Banned: ${escapeHtml(data.reason || 'No reason given')}</div>
+                                <div class="user-email is-danger">Banned: ${escapeHtml(data.reason || 'No reason given')}</div>
                                 <div class="user-email">Banned on: ${new Date(data.timestamp).toLocaleString()}</div>
                             </div>
                             <div class="user-actions">
@@ -1598,15 +1757,15 @@
             registeredUsersFiltered = users || [];
 
             if (!users || users.length === 0) {
-                container.innerHTML = '<div class="empty-state"><div class="icon">&#128100;</div><p>No users match the current filters</p></div>';
+                container.innerHTML = '<div class="empty-state"><p>No users match the current filters</p></div>';
                 return;
             }
 
             let html = '';
             users.forEach((user, i) => {
                 const status = user.status || 'approved';
-                const statusBadgeClass = status === 'approved' ? 'badge-approved' :
-                                         status === 'banned'   ? 'badge-banned'   : 'badge-pending';
+                const statusBadgeClass = status === 'approved' ? 'pill-success' :
+                                         status === 'banned'   ? 'pill-danger'    : 'pill-warning';
                 const emailKey = (user.email || '').toLowerCase();
                 const profile = userProfilesByEmail[emailKey] || null;
                 const uid = user.uid || (profile ? (profile.uid || '') : '');
@@ -1619,10 +1778,10 @@
                 const safeUid = uid.replace(/[^A-Za-z0-9_-]/g, '');
 
                 const roleSelect = auth.currentUser
-                    ? `<select style="padding: 4px 6px; border-radius: 6px; border: 1px solid var(--clx-border); font-size: 12px; background: var(--clx-bg-surface); color: var(--clx-text-primary);" aria-label="Role">
+                    ? `<select class="adm-input is-inline" aria-label="Role">
                            ${getRoleOptionsHtml(roleOptionValue)}
                        </select>
-                       <button class="btn btn-sm btn-primary" onclick="updateUserRoleAt(${i}, this.previousElementSibling.value)" style="white-space:nowrap;">Save Role</button>`
+                       <button class="btn btn-sm btn-primary" onclick="updateUserRoleAt(${i}, this.previousElementSibling.value)">Save Role</button>`
                     : '';
 
                 html += `
@@ -1632,18 +1791,19 @@
                             <div class="user-name">${escapeHtml(name)}</div>
                             <div class="user-email">${escapeHtml(user.email || '')}${user.username ? ' · @' + escapeHtml(user.username) : ''}</div>
                             <div class="user-badges">
-                                <span class="user-badge badge-role">${escapeHtml(roleDisplay)}</span>
-                                <span class="user-badge ${statusBadgeClass}">${escapeHtml(status)}</span>
+                                <span class="pill pill-neutral">${escapeHtml(roleDisplay)}</span>
+                                <span class="pill ${statusBadgeClass}">${escapeHtml(status)}</span>
+                                ${profile && profile.isAdmin ? '<span class="pill pill-info">admin</span>' : ''}
                             </div>
                         </div>
                         <div class="user-actions">
                             ${status !== 'approved' ? `<button class="btn btn-success btn-sm" onclick="approveUser(${i})">Approve</button>` : ''}
                             ${roleSelect}
                             ${uid ? (profile && profile.isAdmin
-                                ? `<button class="btn btn-sm btn-secondary" style="white-space:nowrap;" onclick="grantAdminClaim('${safeUid}', true)" title="Revoke admin access">−Admin</button>`
-                                : `<button class="btn btn-sm btn-primary" style="white-space:nowrap;" onclick="grantAdminClaim('${safeUid}', false)" title="Grant admin access">+Admin</button>`) : ''}
+                                ? `<button class="btn btn-sm btn-secondary" onclick="grantAdminClaim('${safeUid}', true)" title="Revoke admin access">−Admin</button>`
+                                : `<button class="btn btn-sm btn-primary" onclick="grantAdminClaim('${safeUid}', false)" title="Grant admin access">+Admin</button>`) : ''}
                             <button class="btn btn-warning btn-sm" onclick="banUser(${i})">Ban</button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteUser(${i})" title="Permanently delete user" aria-label="Delete">🗑️</button>
+                            <button class="btn btn-sm btn-danger-outline" onclick="deleteUser(${i})" title="Permanently delete user" aria-label="Delete">Delete</button>
                         </div>
                     </div>
                 `;
@@ -1762,14 +1922,13 @@
 
             if (!auth.currentUser) {
                 container.innerHTML = `<div class="empty-state">
-                    <div class="icon">&#128274;</div>
-                    <p style="font-weight:600;">Sign in to Firebase to view users</p>
-                    <button class="btn btn-primary btn-sm" onclick="openFirebaseAuthModal()" style="margin-top:12px;">Sign In</button>
+                    <p class="adm-state-big">Sign in to Firebase to view users</p>
+                    <button class="btn btn-primary btn-sm adm-mt" onclick="openFirebaseAuthModal()">Sign In</button>
                 </div>`;
                 return;
             }
 
-            container.innerHTML = '<div class="empty-state"><div class="icon">⏳</div><p>Loading users...</p></div>';
+            container.innerHTML = '<div class="empty-state"><p>Loading users...</p></div>';
 
             try {
                 await refreshUserProfilesMap();
@@ -1798,10 +1957,9 @@
             } catch (e) {
                 console.error('Error loading users:', e);
                 container.innerHTML = `<div class="empty-state">
-                    <div class="icon">&#128679;</div>
-                    <p style="color:#dc3545;font-weight:600;">Error loading users</p>
-                    <p style="font-size:12px;color:#666;margin-top:8px;">${escapeHtml(e.message)}</p>
-                    <button class="btn btn-sm btn-primary" onclick="loadRegisteredUsers()" style="margin-top:12px;">Retry</button>
+                    <p class="adm-err-title">Error loading users</p>
+                    <p class="adm-mt">${escapeHtml(e.message)}</p>
+                    <button class="btn btn-sm btn-primary adm-mt" onclick="loadRegisteredUsers()">Retry</button>
                 </div>`;
             }
         }
@@ -1945,7 +2103,7 @@
             const list = document.getElementById('clientErrorsList');
             const countEl = document.getElementById('clientErrorsCount');
             if (!list) return;
-            list.innerHTML = '<p style="color: var(--clx-text-muted);">Loading errors...</p>';
+            list.innerHTML = '<p class="adm-muted">Loading errors...</p>';
             try {
                 const snap = await clientErrorsRef.orderByChild('timestamp').limitToLast(500).once('value');
                 _allClientErrors = [];
@@ -1954,7 +2112,7 @@
                 if (countEl) countEl.textContent = '(' + _allClientErrors.length + ' total, last 500 shown)';
                 renderClientErrors();
             } catch (e) {
-                list.innerHTML = '<p style="color: var(--clx-danger);">Failed to load: ' + escapeHtml(e.message) + '</p>';
+                list.innerHTML = '<p class="adm-err-title">Failed to load: ' + escapeHtml(e.message) + '</p>';
             }
         }
 
@@ -1972,26 +2130,26 @@
                 return true;
             });
             if (filtered.length === 0) {
-                list.innerHTML = '<div class="empty-state"><div class="icon">✨</div><p>No errors match. (Either no bugs, or the filter is too tight.)</p></div>';
+                list.innerHTML = '<p class="adm-notice">No errors match. (Either no bugs, or the filter is too tight.)</p>';
                 return;
             }
             list.innerHTML = filtered.map(e => {
                 const ts = e.timestamp ? new Date(e.timestamp).toLocaleString() : '—';
-                const typeColor = e.type === 'unhandledrejection' ? '#7c4dff' : '#dc2626';
+                const isRejection = e.type === 'unhandledrejection';
                 const path = (e.url || '').replace(location.origin, '') || e.url || '—';
-                return '<div style="background:var(--clx-bg-surface-2);border-left:3px solid ' + typeColor + ';border-radius:6px;padding:10px 14px;margin-bottom:8px;">' +
-                    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px;">' +
-                        '<span style="font-size:11px;font-weight:700;color:' + typeColor + ';text-transform:uppercase;">' + escapeHtml(e.type || 'error') + '</span>' +
-                        '<span style="font-size:11px;color:var(--clx-text-muted);">' + escapeHtml(ts) + '</span>' +
+                return '<div class="adm-err-card' + (isRejection ? ' is-rejection' : '') + '">' +
+                    '<div class="adm-err-head">' +
+                        '<span class="pill ' + (isRejection ? 'pill-info' : 'pill-danger') + '">' + escapeHtml(e.type || 'error') + '</span>' +
+                        '<span>' + escapeHtml(ts) + '</span>' +
                     '</div>' +
-                    '<div style="font-family:monospace;font-size:12px;color:var(--clx-text-primary);word-break:break-word;margin-bottom:6px;">' + escapeHtml(e.message || '(no message)') + '</div>' +
-                    '<div style="font-size:11px;color:var(--clx-text-muted);display:flex;flex-wrap:wrap;gap:12px;">' +
+                    '<div class="adm-err-msg">' + escapeHtml(e.message || '(no message)') + '</div>' +
+                    '<div class="adm-err-meta">' +
                         '<span><strong>User:</strong> ' + escapeHtml(e.email || '(anon)') + '</span>' +
                         '<span><strong>Page:</strong> ' + escapeHtml(path) + '</span>' +
                         (e.source ? '<span><strong>Source:</strong> ' + escapeHtml(e.source) + (e.line ? ':' + escapeHtml(String(e.line)) : '') + '</span>' : '') +
                     '</div>' +
-                    (e.stack ? '<details style="margin-top:6px;"><summary style="cursor:pointer;font-size:11px;color:var(--clx-text-muted);">Stack trace</summary><pre style="font-size:10px;background:var(--clx-bg-surface);padding:8px;border-radius:4px;overflow-x:auto;margin-top:4px;">' + escapeHtml(e.stack) + '</pre></details>' : '') +
-                    '<div style="margin-top:6px;text-align:right;"><button class="btn btn-sm btn-danger ce-del" data-id="' + escapeHtml(e.id) + '">Delete</button></div>' +
+                    (e.stack ? '<details><summary>Stack trace</summary><pre>' + escapeHtml(e.stack) + '</pre></details>' : '') +
+                    '<div class="adm-err-foot"><button class="btn btn-sm btn-danger-outline ce-del" data-id="' + escapeHtml(e.id) + '">Delete</button></div>' +
                 '</div>';
             }).join('');
         }
@@ -2126,7 +2284,7 @@
 
             document.getElementById('diagUserName').textContent = cleanEmail || 'Unknown user';
             document.getElementById('diagUserEmail').textContent = cleanUid ? 'UID: ' + cleanUid : '(no Firebase UID)';
-            body.innerHTML = '<div class="empty-state"><div class="icon">⏳</div><p>Loading user data...</p></div>';
+            body.innerHTML = '<div class="empty-state"><p>Loading user data...</p></div>';
 
             panel.classList.add('open');
             panel.setAttribute('aria-hidden', 'false');
@@ -2135,7 +2293,7 @@
 
             // Bail early if no UID — show what we can
             if (!cleanUid) {
-                body.innerHTML = '<div class="diag-section"><h4>Cannot Diagnose</h4><p style="font-size:13px;color:var(--clx-text-muted);">This user has no Firebase UID stored. They may not have logged in since UID tracking was added. Ask them to sign in once, then return here.</p></div>';
+                body.innerHTML = '<div class="diag-section"><h4>Cannot Diagnose</h4><p>This user has no Firebase UID stored. They may not have logged in since UID tracking was added. Ask them to sign in once, then return here.</p></div>';
                 return;
             }
 
@@ -2174,7 +2332,7 @@
                 body.innerHTML = renderDiagPanel(cleanUid, cleanEmail, profile, docsCount, loginEntries, ticketEntries, pendingActions, ticketsCount);
             } catch (e) {
                 console.error('openUserDiagnostics failed:', e);
-                body.innerHTML = '<div class="diag-section"><h4>Error</h4><p style="font-size:13px;color:var(--clx-danger);">Failed to load user data: ' + escapeHtml(e.message || 'unknown error') + '</p></div>';
+                body.innerHTML = '<div class="diag-section"><h4>Error</h4><p class="is-danger">Failed to load user data: ' + escapeHtml(e.message || 'unknown error') + '</p></div>';
             }
         }
 
@@ -2199,9 +2357,9 @@
                 if (pendingActions.forceLogout) items.push('Force logout (set ' + fmtTs(pendingActions.forceLogout.ts) + ' by ' + escapeHtml(pendingActions.forceLogout.by || 'admin') + ')');
                 if (pendingActions.clearCache) items.push('Clear cache (set ' + fmtTs(pendingActions.clearCache.ts) + ' by ' + escapeHtml(pendingActions.clearCache.by || 'admin') + ')');
                 if (items.length) {
-                    pendingHtml = '<div class="diag-section" style="border-left:3px solid var(--clx-warning);"><h4 style="color:var(--clx-warning-text);">⚠ Pending Actions</h4>' +
-                        items.map(i => '<div style="font-size:12px;padding:3px 0;">' + i + '</div>').join('') +
-                        '<button class="btn btn-secondary btn-sm" onclick="clearUserActions(\'' + safeUid + '\')" style="margin-top:8px;">Cancel pending actions</button></div>';
+                    pendingHtml = '<div class="diag-section is-warn"><h4>Pending Actions</h4>' +
+                        items.map(i => '<div class="diag-item">' + i + '</div>').join('') +
+                        '<button class="btn btn-secondary btn-sm adm-mt" onclick="clearUserActions(\'' + safeUid + '\')">Cancel pending actions</button></div>';
                 }
             }
 
@@ -2211,9 +2369,9 @@
                     <div class="diag-row"><strong>Display Name</strong><span>${escapeHtml(profile.displayName || '—')}</span></div>
                     <div class="diag-row"><strong>Email</strong><span>${escapeHtml(profile.email || email || '—')}</span></div>
                     <div class="diag-row"><strong>Role</strong><span>${escapeHtml(roleDisplay)}</span></div>
-                    <div class="diag-row"><strong>Role ID</strong><span style="font-family:monospace;font-size:11px;">${escapeHtml(profile.role_id || '—')}</span></div>
-                    <div class="diag-row"><strong>UID</strong><span style="font-family:monospace;font-size:11px;">${escapeHtml(uid)}</span></div>
-                    <div class="diag-row"><strong>Admin</strong><span>${profile.isAdmin ? '✓ Yes' : 'No'}</span></div>
+                    <div class="diag-row"><strong>Role ID</strong><span class="adm-mono">${escapeHtml(profile.role_id || '—')}</span></div>
+                    <div class="diag-row"><strong>UID</strong><span class="adm-mono">${escapeHtml(uid)}</span></div>
+                    <div class="diag-row"><strong>Admin</strong><span>${profile.isAdmin ? '<span class="pill pill-info">Yes</span>' : 'No'}</span></div>
                     <div class="diag-row"><strong>Tenant</strong><span>${escapeHtml(profile.tenantId || '—')}</span></div>
                     <div class="diag-row"><strong>Created</strong><span>${fmtTs(profile.createdAt)}</span></div>
                     <div class="diag-row"><strong>Updated</strong><span>${fmtTs(profile.updatedAt)}</span></div>
@@ -2231,26 +2389,26 @@
                 ${loginEntries.length > 0 ? `
                 <div class="diag-section">
                     <h4>Recent Logins (last 10)</h4>
-                    <div style="font-size:12px;">
-                        ${loginEntries.slice(0, 10).map(e => `<div style="padding:5px 0;border-bottom:1px solid var(--clx-border);"><strong>${fmtTs(e.timestamp)}</strong><br><span style="font-size:10px;color:var(--clx-text-muted);font-family:monospace;">${escapeHtml((e.userAgent || '').substring(0, 80))}</span></div>`).join('')}
+                    <div class="diag-list">
+                        ${loginEntries.slice(0, 10).map(e => `<div><strong>${fmtTs(e.timestamp)}</strong><br><span class="adm-mono adm-muted">${escapeHtml((e.userAgent || '').substring(0, 80))}</span></div>`).join('')}
                     </div>
                 </div>` : ''}
 
                 ${ticketEntries.length > 0 ? `
                 <div class="diag-section">
                     <h4>Tickets Filed (${ticketEntries.length})</h4>
-                    <div style="font-size:12px;">
-                        ${ticketEntries.slice(0, 5).map(t => `<div style="padding:5px 0;border-bottom:1px solid var(--clx-border);"><strong>${escapeHtml(t.category || 'ticket')}</strong> &middot; ${escapeHtml(String(t.message || '').substring(0, 60))} &middot; <span style="color:var(--clx-text-muted);">${escapeHtml(t.status || 'open')}</span><br><span style="font-size:10px;color:var(--clx-text-muted);">${fmtTs(t.timestamp)}</span></div>`).join('')}
+                    <div class="diag-list">
+                        ${ticketEntries.slice(0, 5).map(t => `<div><strong>${escapeHtml(t.category || 'ticket')}</strong> &middot; ${escapeHtml(String(t.message || '').substring(0, 60))} &middot; <span class="adm-muted">${escapeHtml(t.status || 'open')}</span><br><span class="adm-muted">${fmtTs(t.timestamp)}</span></div>`).join('')}
                     </div>
                 </div>` : ''}
 
                 <div class="diag-section">
                     <h4>Admin Actions</h4>
-                    <div style="display:grid;gap:8px;">
-                        <button class="btn btn-warning btn-sm" onclick="forceUserLogout('${safeUid}')">🚪 Force Logout (next page load)</button>
-                        <button class="btn btn-warning btn-sm" onclick="forceUserClearCache('${safeUid}')">🗑️ Clear Their localStorage</button>
-                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${safeUid}'); showToast('UID copied','success');">📋 Copy UID</button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.open('https://console.firebase.google.com/project/bendbsn-17377/database/bendbsn-17377-default-rtdb/data/userProfiles/${safeUid}', '_blank')">🔗 Open in Firebase Console</button>
+                    <div class="diag-actions">
+                        <button class="btn btn-warning btn-sm" onclick="forceUserLogout('${safeUid}')">Force Logout (next page load)</button>
+                        <button class="btn btn-warning btn-sm" onclick="forceUserClearCache('${safeUid}')">Clear Their localStorage</button>
+                        <button class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${safeUid}'); showToast('UID copied','success');">Copy UID</button>
+                        <button class="btn btn-secondary btn-sm" onclick="window.open('https://console.firebase.google.com/project/bendbsn-17377/database/bendbsn-17377-default-rtdb/data/userProfiles/${safeUid}', '_blank')">Open in Firebase Console</button>
                     </div>
                 </div>`;
         }
@@ -2575,7 +2733,7 @@
             } else if (login.date) {
                 date = login.date;
             }
-            const statusColor = login.success ? '#28a745' : '#dc3545';
+            const statusClass = login.success ? 'pill-success' : 'pill-danger';
             const statusText = login.success ? 'Success' : 'Failed';
             const start = login.timestamp || 0;
             const end = login.sessionEnd || login.lastSeen || null;
@@ -2585,15 +2743,14 @@
             }
             const durationLabel = durationSeconds ? formatDuration(durationSeconds) : (login.success ? 'Active' : '—');
             const isInvalid = date === 'Invalid entry';
-            const rowStyle = isInvalid ? 'background: var(--clx-danger-bg, #fef2f2);' : '';
-            return `<tr style="border-bottom: 1px solid #eee; ${rowStyle}" data-key="${escapeHtml(login.key)}">
-                <td style="padding: 8px 10px; text-align: center;"><input type="checkbox" class="login-history-checkbox" data-key="${escapeHtml(login.key)}" onchange="updateSelectedCount()"></td>
-                <td style="padding: 8px 10px;">${escapeHtml(date)}${isInvalid ? ' <span style="color:#dc3545;font-size:10px;">(corrupted)</span>' : ''}</td>
-                <td style="padding: 8px 10px; font-weight: 500;">${escapeHtml(login.username || 'N/A')}</td>
-                <td style="padding: 8px 10px;">${escapeHtml(login.displayName || 'N/A')}</td>
-                <td style="padding: 8px 10px; text-align: center;">${durationLabel}</td>
-                <td style="padding: 8px 10px; text-align: center;"><span style="background: ${statusColor}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px;">${statusText}</span></td>
-                <td style="padding: 8px 10px; text-align: center;"><button class="lh-del" data-key="${escapeHtml(login.key)}" style="background: none; border: none; cursor: pointer; font-size: 16px;" title="Delete entry" aria-label="Delete">🗑️</button></td>
+            return `<tr${isInvalid ? ' class="is-invalid"' : ''} data-key="${escapeHtml(login.key)}">
+                <td class="c shrink"><input type="checkbox" class="login-history-checkbox" data-key="${escapeHtml(login.key)}" onchange="updateSelectedCount()" aria-label="Select entry"></td>
+                <td class="nowrap">${escapeHtml(date)}${isInvalid ? ' <span class="adm-err-text">(corrupted)</span>' : ''}</td>
+                <td class="strong">${escapeHtml(login.username || 'N/A')}</td>
+                <td>${escapeHtml(login.displayName || 'N/A')}</td>
+                <td class="r nowrap">${durationLabel}</td>
+                <td class="c"><span class="pill ${statusClass}">${statusText}</span></td>
+                <td class="r shrink"><button class="lh-del btn btn-sm btn-danger-outline" data-key="${escapeHtml(login.key)}" title="Delete entry" aria-label="Delete">Delete</button></td>
             </tr>`;
         }
 
@@ -2613,7 +2770,7 @@
             const currentUser = auth.currentUser;
             if (!currentUser) {
                 bulkBar.style.display = 'none';
-                container.innerHTML = '<div style="text-align: center; padding: 20px;"><p style="color: #dc3545; font-weight: bold;">Firebase authentication required</p><p style="color: var(--clx-text-secondary); margin: 10px 0;">Click the "Firebase Auth" button in the header to sign in with your admin credentials.</p><button onclick="closeLoginHistory(); openFirebaseAuthModal();" class="btn btn-primary" style="margin-top: 10px;">Sign in to Firebase</button></div>';
+                container.innerHTML = '<div class="adm-state"><p class="adm-err-title">Firebase authentication required</p><p>Click the "Firebase Auth" button in the header to sign in with your admin credentials.</p><button onclick="closeLoginHistory(); openFirebaseAuthModal();" class="btn btn-primary">Sign in to Firebase</button></div>';
                 return;
             }
 
@@ -2630,7 +2787,7 @@
                 if (!snapshot.exists() && !append) {
                     bulkBar.style.display = 'none';
                     if (loadMoreBtn) loadMoreBtn.style.display = 'none';
-                    container.innerHTML = '<p style="color: #666; text-align: center;">No login history found</p>';
+                    container.innerHTML = '<p class="adm-notice">No login history found</p>';
                     return;
                 }
 
@@ -2660,18 +2817,18 @@
                     document.getElementById('selectAllLoginHistory').checked = false;
                     document.getElementById('deleteSelectedBtn').style.display = 'none';
 
-                    let html = '<table style="width: 100%; border-collapse: collapse; font-size: 14px;">';
-                    html += '<thead><tr style="background: #f0f0f0;">';
-                    html += '<th style="padding: 10px; width: 40px; text-align: center; border-bottom: 2px solid #ddd;"></th>';
-                    html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Date/Time</th>';
-                    html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Username</th>';
-                    html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Display Name</th>';
-                    html += '<th style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd;">Duration</th>';
-                    html += '<th style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd;">Status</th>';
-                    html += '<th style="padding: 10px; width: 50px; text-align: center; border-bottom: 2px solid #ddd;"></th>';
+                    let html = '<div class="adm-table-wrap"><table class="adm-table">';
+                    html += '<thead><tr>';
+                    html += '<th class="c shrink"><span class="clx-vh">Select</span></th>';
+                    html += '<th>Date/Time</th>';
+                    html += '<th>Username</th>';
+                    html += '<th>Display Name</th>';
+                    html += '<th class="r">Duration</th>';
+                    html += '<th class="c">Status</th>';
+                    html += '<th class="shrink"><span class="clx-vh">Actions</span></th>';
                     html += '</tr></thead><tbody>';
                     batch.forEach(login => { html += buildLoginHistoryRow(login); });
-                    html += '</tbody></table>';
+                    html += '</tbody></table></div>';
                     container.innerHTML = html;
                 }
 
@@ -2683,11 +2840,11 @@
                 bulkBar.style.display = 'none';
                 if (loadMoreBtn) loadMoreBtn.style.display = 'none';
                 const userEmail = auth.currentUser ? auth.currentUser.email : 'not signed in';
-                container.innerHTML = `<div style="text-align: center; padding: 20px;">
-                    <p style="color: #dc3545; font-weight: bold;">Permission denied</p>
-                    <p style="color: #666; margin: 10px 0;">Error: ${escapeHtml(error.message || error.code || 'Unknown error')}</p>
-                    <p style="color: #666; margin: 10px 0;">Current Firebase user: <strong>${escapeHtml(userEmail)}</strong></p>
-                    <button onclick="closeLoginHistory(); openFirebaseAuthModal();" class="btn btn-primary" style="margin-top: 10px;">Sign in to Firebase</button>
+                container.innerHTML = `<div class="adm-state">
+                    <p class="adm-err-title">Permission denied</p>
+                    <p>Error: ${escapeHtml(error.message || error.code || 'Unknown error')}</p>
+                    <p>Current Firebase user: <strong>${escapeHtml(userEmail)}</strong></p>
+                    <button onclick="closeLoginHistory(); openFirebaseAuthModal();" class="btn btn-primary">Sign in to Firebase</button>
                 </div>`;
             });
         }
@@ -2818,29 +2975,29 @@
 
         function loadGlobalPhrases() {
             const container = document.getElementById('globalPhrasesList');
-            container.innerHTML = '<p style="color: #888;">Loading...</p>';
+            container.innerHTML = '<p class="adm-muted">Loading...</p>';
 
             globalPhrasesRef.once('value', (snapshot) => {
                 if (!snapshot.exists()) {
-                    container.innerHTML = '<p style="color: #888;">No custom phrases added yet.</p>';
+                    container.innerHTML = '<p class="adm-notice">No custom phrases added yet.</p>';
                     return;
                 }
 
-                let html = '<table style="width: 100%; border-collapse: collapse; font-size: 14px;">';
-                html += '<thead><tr><th style="padding: 8px; text-align: left;">Shortcut</th><th style="padding: 8px; text-align: left;">Expansion</th><th style="padding: 8px; width: 60px;"></th></tr></thead><tbody>';
+                let html = '<div class="adm-table-wrap"><table class="adm-table">';
+                html += '<thead><tr><th>Shortcut</th><th>Expansion</th><th class="shrink"><span class="clx-vh">Actions</span></th></tr></thead><tbody>';
 
                 snapshot.forEach((child) => {
                     const phrase = child.val() || {};
                     const key = child.key;
                     const text = String(phrase.text || '');
                     // Instructors can write globalPhrases — escape (truncate first so no entity is cut in half)
-                    html += `<tr style="border-bottom: 1px solid var(--clx-border);">
-                        <td style="padding: 8px;"><code style="background: var(--clx-accent-subtle); color: var(--clx-accent); padding: 2px 6px; border-radius: 4px;">${escapeHtml(phrase.shortcut)}</code></td>
-                        <td style="padding: 8px;">${escapeHtml(text.substring(0, 50))}${text.length > 50 ? '...' : ''}</td>
-                        <td style="padding: 8px;"><button class="btn btn-sm btn-danger gp-del" data-key="${escapeHtml(key)}" aria-label="Delete phrase">X</button></td>
+                    html += `<tr>
+                        <td class="nowrap"><code class="adm-code">${escapeHtml(phrase.shortcut)}</code></td>
+                        <td>${escapeHtml(text.substring(0, 50))}${text.length > 50 ? '...' : ''}</td>
+                        <td class="r shrink"><button class="btn btn-sm btn-danger-outline gp-del" data-key="${escapeHtml(key)}" aria-label="Delete phrase">Delete</button></td>
                     </tr>`;
                 });
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 container.innerHTML = html;
             });
         }
@@ -2909,7 +3066,7 @@
 
         function loadNotificationLog() {
             const container = document.getElementById('notificationLogContent');
-            container.innerHTML = '<p style="text-align: center; padding: 20px; color: #666;">Loading...</p>';
+            container.innerHTML = '<p class="adm-state">Loading...</p>';
 
             notificationLogRef.orderByChild('timestamp').limitToLast(100).once('value').then((snapshot) => {
                 notificationLogData = [];
@@ -2924,45 +3081,43 @@
                 notificationLogData.reverse();
 
                 if (notificationLogData.length === 0) {
-                    container.innerHTML = `<div style="text-align: center; padding: 40px;">
-                        <div style="font-size: 48px; margin-bottom: 15px; opacity: 0.3;">📧</div>
-                        <p style="color: #999; font-size: 16px;">No email notifications logged yet</p>
-                        <p style="color: #999; font-size: 13px; margin-top: 10px;">Notifications will appear here when new users register</p>
+                    container.innerHTML = `<div class="adm-notice">
+                        <strong class="adm-notice-title">No email notifications logged yet</strong>
+                        <p>Notifications will appear here when new users register</p>
                     </div>`;
                     return;
                 }
 
-                let html = `<table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                let html = `<div class="adm-table-wrap"><table class="adm-table">
                     <thead>
-                        <tr style="background: var(--clx-bg-surface-2); border-bottom: 2px solid var(--clx-border);">
-                            <th style="padding: 10px; text-align: left;">Date/Time</th>
-                            <th style="padding: 10px; text-align: left;">User</th>
-                            <th style="padding: 10px; text-align: left;">Email</th>
-                            <th style="padding: 10px; text-align: left;">Role</th>
-                            <th style="padding: 10px; text-align: center;">Status</th>
-                            <th style="padding: 10px; text-align: center;">Method</th>
+                        <tr>
+                            <th>Date/Time</th>
+                            <th>User</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th class="c">Status</th>
+                            <th class="c">Method</th>
                         </tr>
                     </thead>
                     <tbody>`;
 
                 notificationLogData.forEach((notif) => {
-                    const statusColor = NOTIF_SENT.includes(notif.status) ? '#28a745' : '#dc3545';
-                    const statusIcon = NOTIF_SENT.includes(notif.status) ? '✓' : '✕';
+                    const statusClass = NOTIF_SENT.includes(notif.status) ? 'pill-success' : 'pill-danger';
                     const statusText = NOTIF_SENT.includes(notif.status) ? 'Sent' : 'Failed';
                     const method = notif.method || 'Unknown';
-                    const errorMsg = notif.error ? `<br><span style="font-size: 11px; color: #dc3545;">${escapeHtml(String(notif.error))}</span>` : '';
+                    const errorMsg = notif.error ? `<span class="adm-err-text">${escapeHtml(String(notif.error))}</span>` : '';
 
-                    html += `<tr style="border-bottom: 1px solid #e9ecef;">
-                        <td style="padding: 10px;">${escapeHtml(notif.date || new Date(notif.timestamp).toLocaleString())}</td>
-                        <td style="padding: 10px; font-weight: 600;">${escapeHtml(notif.name || 'Unknown')}</td>
-                        <td style="padding: 10px; font-family: monospace; font-size: 12px;">${escapeHtml(notif.email || notif.username || 'N/A')}</td>
-                        <td style="padding: 10px;">${escapeHtml(notif.role || 'N/A')}</td>
-                        <td style="padding: 10px; text-align: center;"><span style="color: ${statusColor}; font-weight: 600;">${statusIcon} ${statusText}</span>${errorMsg}</td>
-                        <td style="padding: 10px; text-align: center; font-size: 11px; color: #666;">${escapeHtml(method)}</td>
+                    html += `<tr>
+                        <td class="nowrap">${escapeHtml(notif.date || new Date(notif.timestamp).toLocaleString())}</td>
+                        <td class="strong">${escapeHtml(notif.name || 'Unknown')}</td>
+                        <td class="adm-mono">${escapeHtml(notif.email || notif.username || 'N/A')}</td>
+                        <td>${escapeHtml(notif.role || 'N/A')}</td>
+                        <td class="c"><span class="pill ${statusClass}">${statusText}</span>${errorMsg}</td>
+                        <td class="c muted">${escapeHtml(method)}</td>
                     </tr>`;
                 });
 
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 container.innerHTML = html;
 
                 // Show stats
@@ -2970,18 +3125,18 @@
                 const failCount = notificationLogData.filter(n => n.status === 'failed').length;
                 const successRate = notificationLogData.length > 0 ? Math.round((successCount / notificationLogData.length) * 100) : 0;
 
-                const stats = `<div style="background: var(--clx-bg-surface-2); padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; gap: 20px; justify-content: center;">
-                    <div style="text-align: center;">
-                        <div style="font-size: 24px; font-weight: 600; color: #28a745;">${successCount}</div>
-                        <div style="font-size: 11px; color: var(--clx-text-secondary); text-transform: uppercase;">Sent Successfully</div>
+                const stats = `<div class="adm-stats">
+                    <div>
+                        <div class="adm-stat-num is-ok">${successCount}</div>
+                        <div class="adm-stat-label">Sent successfully</div>
                     </div>
-                    <div style="text-align: center;">
-                        <div style="font-size: 24px; font-weight: 600; color: #dc3545;">${failCount}</div>
-                        <div style="font-size: 11px; color: var(--clx-text-secondary); text-transform: uppercase;">Failed</div>
+                    <div>
+                        <div class="adm-stat-num is-bad">${failCount}</div>
+                        <div class="adm-stat-label">Failed</div>
                     </div>
-                    <div style="text-align: center;">
-                        <div style="font-size: 24px; font-weight: 600; color: var(--clx-accent);">${successRate}%</div>
-                        <div style="font-size: 11px; color: var(--clx-text-secondary); text-transform: uppercase;">Success Rate</div>
+                    <div>
+                        <div class="adm-stat-num">${successRate}%</div>
+                        <div class="adm-stat-label">Success rate</div>
                     </div>
                 </div>`;
 
@@ -2989,9 +3144,9 @@
 
             }).catch((error) => {
                 console.error('Notification log error:', error);
-                container.innerHTML = `<div style="text-align: center; padding: 20px;">
-                    <p style="color: #dc3545; font-weight: bold;">Error loading notifications</p>
-                    <p style="color: #666; margin: 10px 0;">${error.message || 'Unknown error'}</p>
+                container.innerHTML = `<div class="adm-state">
+                    <p class="adm-err-title">Error loading notifications</p>
+                    <p>${error.message || 'Unknown error'}</p>
                 </div>`;
             });
         }
@@ -3016,13 +3171,13 @@
             container.innerHTML = '<p>Loading...</p>';
 
             if (!auth.currentUser) {
-                container.innerHTML = '<div style="text-align: center; padding: 20px;"><p style="color: #dc3545; font-weight: bold;">Firebase authentication required</p><button onclick="closeExportHistory(); openFirebaseAuthModal();" class="btn btn-primary" style="margin-top: 10px;">Sign in to Firebase</button></div>';
+                container.innerHTML = '<div class="adm-state"><p class="adm-err-title">Firebase authentication required</p><button onclick="closeExportHistory(); openFirebaseAuthModal();" class="btn btn-primary">Sign in to Firebase</button></div>';
                 return;
             }
 
             exportHistoryRef.once('value', (snapshot) => {
                 if (!snapshot.exists()) {
-                    container.innerHTML = '<p style="color: #666; text-align: center;">No export history found</p>';
+                    container.innerHTML = '<p class="adm-notice">No export history found</p>';
                     return;
                 }
 
@@ -3056,7 +3211,7 @@
                 filterExportHistory();
             }).catch((error) => {
                 const errorP = document.createElement('p');
-                errorP.style.cssText = 'color: #dc3545; text-align: center;';
+                errorP.className = 'adm-state adm-err-title';
                 errorP.textContent = 'Error loading export history: ' + error.message;
                 container.innerHTML = '';
                 container.appendChild(errorP);
@@ -3073,37 +3228,37 @@
             }
 
             if (filtered.length === 0) {
-                container.innerHTML = '<p style="color: #666; text-align: center;">No export history found</p>';
+                container.innerHTML = '<p class="adm-notice">No export history found</p>';
                 return;
             }
 
-            let html = '<table style="width: 100%; border-collapse: collapse; font-size: 14px;">';
-            html += '<thead><tr style="background: #f0f0f0;">';
-            html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Date/Time</th>';
-            html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">User</th>';
-            html += '<th style="padding: 10px; text-align: center; border-bottom: 2px solid #ddd;">Format</th>';
-            html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Note Type</th>';
-            html += '<th style="padding: 10px; text-align: left; border-bottom: 2px solid #ddd;">Patient ID</th>';
+            let html = '<div class="adm-table-wrap"><table class="adm-table">';
+            html += '<thead><tr>';
+            html += '<th>Date/Time</th>';
+            html += '<th>User</th>';
+            html += '<th class="c">Format</th>';
+            html += '<th>Note Type</th>';
+            html += '<th>Patient ID</th>';
             html += '</tr></thead><tbody>';
 
             filtered.forEach((entry) => {
                 const date = entry.timestamp ? new Date(entry.timestamp).toLocaleString() : entry.date || 'N/A';
                 const formatBadge = entry.exportFormat === 'PDF'
-                    ? '<span style="background: #dc3545; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px;">PDF</span>'
-                    : '<span style="background: var(--clx-accent); color: var(--clx-accent-text); padding: 2px 8px; border-radius: 4px; font-size: 11px;">Word</span>';
+                    ? '<span class="pill pill-neutral">PDF</span>'
+                    : '<span class="pill pill-info">Word</span>';
 
                 // userExportHistory is written by the student's own client — escape every field
-                html += `<tr style="border-bottom: 1px solid #eee;">
-                    <td style="padding: 8px 10px;">${escapeHtml(date)}</td>
-                    <td style="padding: 8px 10px; font-weight: 500;">${escapeHtml(entry.displayName || entry.userEmail || 'Unknown')}</td>
-                    <td style="padding: 8px 10px; text-align: center;">${formatBadge}</td>
-                    <td style="padding: 8px 10px;">${escapeHtml(entry.noteType || 'N/A')}</td>
-                    <td style="padding: 8px 10px;">${escapeHtml(entry.patientId || 'N/A')}</td>
+                html += `<tr>
+                    <td class="nowrap">${escapeHtml(date)}</td>
+                    <td class="strong">${escapeHtml(entry.displayName || entry.userEmail || 'Unknown')}</td>
+                    <td class="c">${formatBadge}</td>
+                    <td>${escapeHtml(entry.noteType || 'N/A')}</td>
+                    <td>${escapeHtml(entry.patientId || 'N/A')}</td>
                 </tr>`;
             });
 
-            html += '</tbody></table>';
-            html += `<p style="text-align: center; margin-top: 15px; color: #666; font-size: 12px;">Total exports: ${filtered.length}</p>`;
+            html += '</tbody></table></div>';
+            html += `<p class="adm-table-foot">Total exports: ${filtered.length}</p>`;
             container.innerHTML = html;
         }
 
@@ -3146,13 +3301,13 @@
         async function loadStudentSubmissions() {
             const container = document.getElementById('submissionsList');
             if (!container) return;
-            container.innerHTML = '<div class="empty-state"><div class="icon">&#128196;</div><p>Loading submissions...</p></div>';
+            container.innerHTML = '<div class="empty-state"><p>Loading submissions...</p></div>';
             updateLastUpdated('submissionsUpdated');
 
             try {
                 const snap = await database.ref('userDocuments').once('value');
                 if (!snap.exists()) {
-                    container.innerHTML = '<div class="empty-state"><div class="icon">&#128196;</div><p>No student submissions found.</p></div>';
+                    container.innerHTML = '<p class="adm-notice">No student submissions found.</p>';
                     return;
                 }
 
@@ -3174,7 +3329,7 @@
                 });
 
                 if (allDocs.length === 0) {
-                    container.innerHTML = '<div class="empty-state"><div class="icon">&#128196;</div><p>No student submissions found.</p></div>';
+                    container.innerHTML = '<p class="adm-notice">No student submissions found.</p>';
                     return;
                 }
 
@@ -3185,42 +3340,40 @@
                 const feedbackSnap = await database.ref('documentFeedback').once('value');
                 const feedbackData = feedbackSnap.val() || {};
 
-                let html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
-                html += '<thead><tr style="border-bottom:2px solid var(--clx-border);text-align:left;">';
-                html += '<th style="padding:8px 10px;font-weight:700;color:var(--clx-text-secondary);">Student</th>';
-                html += '<th style="padding:8px 10px;font-weight:700;color:var(--clx-text-secondary);">Note Type</th>';
-                html += '<th style="padding:8px 10px;font-weight:700;color:var(--clx-text-secondary);">Date Saved</th>';
-                html += '<th style="padding:8px 10px;font-weight:700;color:var(--clx-text-secondary);">Status</th>';
+                let html = '<div class="adm-table-wrap"><table class="adm-table">';
+                html += '<thead><tr>';
+                html += '<th>Student</th>';
+                html += '<th>Note Type</th>';
+                html += '<th>Date Saved</th>';
+                html += '<th>Status</th>';
                 html += '</tr></thead><tbody>';
 
                 allDocs.forEach((doc, idx) => {
                     const feedbackForUser = (feedbackData[doc.sanitizedEmail] || {});
                     const hasReview = !!feedbackForUser[doc.docId];
                     const status = hasReview
-                        ? '<span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">Reviewed</span>'
-                        : '<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">Pending</span>';
+                        ? '<span class="pill pill-success">Reviewed</span>'
+                        : '<span class="pill pill-warning">Pending</span>';
                     const dateStr = doc.savedAt ? new Date(doc.savedAt).toLocaleDateString() : '—';
-                    html += `<tr style="border-bottom:1px solid var(--clx-border);cursor:pointer;transition:background 0.1s;"
+                    html += `<tr class="is-link"
                         onclick="openFeedbackModal(${idx})"
-                        onmouseover="this.style.background='var(--clx-bg-surface-2)'"
-                        onmouseout="this.style.background=''"
                         data-doc-idx="${idx}">`;
                     // Stored raw (the review modal uses textContent); escape here for innerHTML
-                    html += `<td style="padding:9px 10px;">${escapeHtml(doc.studentName)}</td>`;
-                    html += `<td style="padding:9px 10px;">${escapeHtml(doc.noteType)}</td>`;
-                    html += `<td style="padding:9px 10px;">${dateStr}</td>`;
-                    html += `<td style="padding:9px 10px;">${status}</td>`;
+                    html += `<td class="strong">${escapeHtml(doc.studentName)}</td>`;
+                    html += `<td>${escapeHtml(doc.noteType)}</td>`;
+                    html += `<td class="nowrap">${dateStr}</td>`;
+                    html += `<td>${status}</td>`;
                     html += '</tr>';
                 });
 
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 container.innerHTML = html;
 
                 // Store docs list for modal access
                 window._submissionDocs = allDocs;
 
             } catch(e) {
-                container.innerHTML = '<div class="empty-state"><div class="icon">&#128683;</div><p>Error loading submissions: ' + escapeHtml(e.message) + '</p></div>';
+                container.innerHTML = '<div class="adm-state"><p class="adm-err-title">Error loading submissions: ' + escapeHtml(e.message) + '</p></div>';
             }
         }
 
@@ -3467,7 +3620,7 @@
 
         function loadPendingWelcomeEmails() {
             const container = document.getElementById('pendingWelcomeContent');
-            container.innerHTML = '<p style="color:#666;">Loading user profiles...</p>';
+            container.innerHTML = '<p class="adm-muted">Loading user profiles...</p>';
 
             userProfilesRef.once('value').then((snapshot) => {
                 const profiles = snapshot.val() || {};
@@ -3480,11 +3633,10 @@
                 });
 
                 if (pending.length === 0) {
-                    container.innerHTML = `<div style="text-align:center; padding:40px;">
-                        <div style="font-size:48px; margin-bottom:12px;">✅</div>
-                        <p style="font-size:16px; font-weight:bold; color:#28a745;">All welcome emails sent!</p>
-                        <p style="color:#666; margin-top:8px;">No pending emails found in Firebase.</p>
-                        <p style="color:#999; font-size:12px; margin-top:8px;">Note: Only users registered after this feature was deployed are tracked here.</p>
+                    container.innerHTML = `<div class="adm-notice">
+                        <strong class="adm-notice-title">All welcome emails sent!</strong>
+                        <p>No pending emails found in Firebase.</p>
+                        <p>Note: Only users registered after this feature was deployed are tracked here.</p>
                     </div>`;
                     _pendingWelcomeList = [];
                     updatePendingEmailsBadge(0);
@@ -3495,47 +3647,46 @@
                 pending.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
                 _pendingWelcomeList = pending;
 
-                let html = `<div style="margin-bottom:16px; padding:12px; background:#fff3cd; border-radius:8px; font-size:13px; color:#856404;">
-                    <strong>⚠️ ${pending.length} user${pending.length !== 1 ? 's' : ''} did not receive a welcome email.</strong>
+                let html = `<div class="adm-notice is-warn is-mb">
+                    <strong>${pending.length} user${pending.length !== 1 ? 's' : ''} did not receive a welcome email.</strong>
                     Use "Send All Now" to send to everyone, or send individually below.
                 </div>
-                <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                <div class="adm-table-wrap"><table class="adm-table">
                     <thead>
-                        <tr style="background:var(--clx-bg-surface-2); text-align:left;">
-                            <th style="padding:10px 12px; border-bottom:2px solid var(--clx-border);">Name</th>
-                            <th style="padding:10px 12px; border-bottom:2px solid var(--clx-border);">Email</th>
-                            <th style="padding:10px 12px; border-bottom:2px solid var(--clx-border);">Role</th>
-                            <th style="padding:10px 12px; border-bottom:2px solid #dee2e6;">Registered</th>
-                            <th style="padding:10px 12px; border-bottom:2px solid #dee2e6;">Action</th>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Registered</th>
+                            <th class="shrink">Action</th>
                         </tr>
                     </thead>
                     <tbody id="pendingEmailsBody">`;
 
                 pending.forEach((p, i) => {
                     const date = p.createdAt ? new Date(p.createdAt).toLocaleDateString() : '—';
-                    html += `<tr id="pending-row-${i}" style="border-bottom:1px solid #f0f0f0;">
-                        <td style="padding:10px 12px;">${escapeHtml(p.displayName || '—')}</td>
-                        <td style="padding:10px 12px;">${escapeHtml(p.email)}</td>
-                        <td style="padding:10px 12px;">${escapeHtml(p.role || '—')}</td>
-                        <td style="padding:10px 12px;">${date}</td>
-                        <td style="padding:10px 12px; white-space:nowrap; display:flex; gap:6px;">
-                            <button onclick="sendSingleWelcomeEmail(${i}, this, 'pending-row-${i}')"
-                                style="background:#1f4e79; color:white; border:none; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:12px;">
-                                📤 Send
+                    html += `<tr id="pending-row-${i}">
+                        <td class="strong">${escapeHtml(p.displayName || '—')}</td>
+                        <td>${escapeHtml(p.email)}</td>
+                        <td>${escapeHtml(p.role || '—')}</td>
+                        <td class="nowrap">${date}</td>
+                        <td class="shrink"><div class="adm-btn-row">
+                            <button class="btn btn-primary btn-sm" onclick="sendSingleWelcomeEmail(${i}, this, 'pending-row-${i}')">
+                                Send
                             </button>
-                            <button onclick="dismissPendingEmail(${i}, 'pending-row-${i}')"
-                                style="background:#6c757d; color:white; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:12px;" title="Remove from pending list without sending" aria-label="Close">
+                            <button class="btn btn-secondary btn-sm" onclick="dismissPendingEmail(${i}, 'pending-row-${i}')"
+                                title="Remove from pending list without sending" aria-label="Close">
                                 ✕
                             </button>
-                        </td>
+                        </div></td>
                     </tr>`;
                 });
 
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 container.innerHTML = html;
                 updatePendingEmailsBadge(pending.length);
             }).catch((err) => {
-                container.innerHTML = `<p style="color:#dc3545;">Error loading profiles: ${err.message}</p>`;
+                container.innerHTML = `<p class="adm-state adm-err-title">Error loading profiles: ${err.message}</p>`;
             });
         }
 
@@ -3558,7 +3709,7 @@
             } catch (e) {
                 console.error('Send failed:', e);
                 btn.disabled = false;
-                btn.textContent = '📤 Send';
+                btn.textContent = 'Send';
                 showToast('Failed to send to ' + email + ': ' + (e.message || e.text || e), 'error');
             }
         }
@@ -3596,10 +3747,9 @@
                 `Send welcome emails to ${pending.length} user${pending.length !== 1 ? 's' : ''}?`,
                 async function() {
                     const container = document.getElementById('pendingWelcomeContent');
-                    container.innerHTML = `<div style="text-align:center; padding:40px;">
-                        <div style="font-size:32px; margin-bottom:12px;">📤</div>
-                        <p id="sendAllProgress" style="font-size:16px; font-weight:bold;">Sending 0 / ${pending.length}...</p>
-                        <p style="color:#666; font-size:12px; margin-top:8px;">Rate-limited to avoid spam filters</p>
+                    container.innerHTML = `<div class="adm-state">
+                        <p id="sendAllProgress" class="adm-state-big">Sending 0 / ${pending.length}...</p>
+                        <p class="adm-muted">Rate-limited to avoid spam filters</p>
                     </div>`;
 
                     let sent = 0, failed = 0;
@@ -3668,26 +3818,26 @@
                 el.innerHTML = '<div class="empty-state"><p>No roles configured. Click "+ Add Role".</p></div>';
                 return;
             }
-            let html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
-            html += '<thead><tr style="border-bottom:2px solid #e2e8f0;">';
-            html += '<th style="text-align:left;padding:6px 8px;color:#64748b;font-weight:600;">Label</th>';
-            html += '<th style="text-align:left;padding:6px 8px;color:#64748b;">ID</th>';
-            html += '<th style="text-align:left;padding:6px 8px;color:#64748b;">Year Levels</th>';
-            html += '<th style="text-align:center;padding:6px 8px;color:#64748b;">Order</th>';
-            html += '<th></th></tr></thead><tbody>';
+            let html = '<div class="adm-table-wrap"><table class="adm-table">';
+            html += '<thead><tr>';
+            html += '<th>Label</th>';
+            html += '<th>ID</th>';
+            html += '<th>Year Levels</th>';
+            html += '<th class="r">Order</th>';
+            html += '<th class="shrink"><span class="clx-vh">Actions</span></th></tr></thead><tbody>';
             sorted.forEach(function([id, role]) {
                 const years = role.requires_year && role.year_options ? role.year_options.join(', ') : '\u2014';
-                html += '<tr style="border-bottom:1px solid #f1f5f9;">';
-                html += '<td style="padding:8px;font-weight:500;">' + escapeHtml(role.label || id) + '</td>';
-                html += '<td style="padding:8px;color:#94a3b8;font-size:11px;font-family:monospace;">' + escapeHtml(id) + '</td>';
-                html += '<td style="padding:8px;color:#64748b;font-size:12px;">' + escapeHtml(years) + '</td>';
-                html += '<td style="padding:8px;text-align:center;">' + (role.order || '\u2014') + '</td>';
-                html += '<td style="padding:8px;text-align:right;white-space:nowrap;">';
-                html += '<button class="btn btn-sm" style="background:var(--clx-accent-subtle);color:var(--clx-accent);margin-right:4px;" onclick="editRoleById(\'' + id.replace(/'/g,"\\'") + '\')">&#x270F;</button>';
-                html += '<button class="btn btn-sm btn-danger" onclick="deleteRoleById(\'' + id.replace(/'/g,"\\'") + '\')">&#x1F5D1;</button>';
-                html += '</td></tr>';
+                html += '<tr>';
+                html += '<td class="strong">' + escapeHtml(role.label || id) + '</td>';
+                html += '<td class="adm-mono muted">' + escapeHtml(id) + '</td>';
+                html += '<td>' + escapeHtml(years) + '</td>';
+                html += '<td class="r">' + (role.order || '\u2014') + '</td>';
+                html += '<td class="shrink"><div class="adm-btn-row">';
+                html += '<button class="btn btn-sm btn-secondary" onclick="editRoleById(\'' + id.replace(/'/g,"\\'") + '\')">Edit</button>';
+                html += '<button class="btn btn-sm btn-danger-outline" onclick="deleteRoleById(\'' + id.replace(/'/g,"\\'") + '\')">Delete</button>';
+                html += '</div></td></tr>';
             });
-            html += '</tbody></table>';
+            html += '</tbody></table></div>';
             el.innerHTML = html;
         }
 
@@ -3783,7 +3933,7 @@
                 const statEl = document.getElementById('statOpenTickets');
                 if (statEl) {
                     statEl.textContent = openCount;
-                    statEl.style.color = openCount > 0 ? '#e67e22' : 'var(--clx-text-muted)';
+                    statEl.style.color = openCount > 0 ? 'var(--clx-warning)' : 'var(--clx-text-muted)';
                 }
 
                 const filtered = filter === 'all' ? tickets : tickets.filter(t => t.status === filter);
@@ -3793,39 +3943,39 @@
                     return;
                 }
 
-                const statusColors = { open: '#e74c3c', in_progress: '#f39c12', done: '#27ae60' };
+                const statusPills = { open: 'pill-warning', in_progress: 'pill-info', done: 'pill-success' };
                 const statusLabels = { open: 'Open', in_progress: 'In Progress', done: 'Done' };
-                const priorityColors = { Low: '#6c757d', Medium: '#f39c12', High: '#e74c3c' };
+                const priorityPills = { Low: 'pill-neutral', Medium: 'pill-warning', High: 'pill-danger' };
 
-                let html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
-                    + '<thead><tr style="border-bottom:2px solid var(--clx-border);text-align:left;">'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">From</th>'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">Category</th>'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">Priority</th>'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">Preview</th>'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">Phase</th>'
-                    + '<th style="padding:8px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--clx-text-muted);">Status</th>'
-                    + '<th style="padding:8px 10px;"></th>'
+                let html = '<div class="adm-table-wrap"><table class="adm-table">'
+                    + '<thead><tr>'
+                    + '<th>From</th>'
+                    + '<th>Category</th>'
+                    + '<th>Priority</th>'
+                    + '<th>Preview</th>'
+                    + '<th>Phase</th>'
+                    + '<th>Status</th>'
+                    + '<th class="shrink"><span class="clx-vh">Actions</span></th>'
                     + '</tr></thead><tbody>';
 
                 filtered.forEach(t => {
-                    const statusColor = statusColors[t.status] || '#999';
+                    const statusPill = statusPills[t.status] || 'pill-neutral';
                     const statusLabel = statusLabels[t.status] || t.status;
-                    const priorityColor = priorityColors[t.priority] || '#999';
+                    const priorityPill = priorityPills[t.priority] || 'pill-neutral';
                     const preview = (t.message || '').substring(0, 60) + ((t.message || '').length > 60 ? '\u2026' : '');
                     const date = new Date(t.timestamp).toLocaleDateString();
-                    html += '<tr class="ticket-row" data-id="' + escapeHtml(t.id) + '" style="border-bottom:1px solid var(--clx-border);cursor:pointer;" onmouseover="this.style.background=\'var(--clx-bg-surface)\'" onmouseout="this.style.background=\'\'">'
-                        + '<td style="padding:8px 10px;"><div style="font-weight:600;">' + escapeHtml(t.name || '\u2014') + '</div><div style="font-size:11px;color:var(--clx-text-muted);">' + date + '</div></td>'
-                        + '<td style="padding:8px 10px;">' + escapeHtml(t.category || '\u2014') + '</td>'
-                        + '<td style="padding:8px 10px;"><span style="color:' + priorityColor + ';font-weight:600;font-size:12px;">' + escapeHtml(t.priority || '\u2014') + '</span></td>'
-                        + '<td style="padding:8px 10px;color:var(--clx-text-secondary);max-width:220px;">' + escapeHtml(preview) + '</td>'
-                        + '<td style="padding:8px 10px;font-size:12px;color:var(--clx-text-muted);">Phase ' + escapeHtml(t.phase || 1) + '</td>'
-                        + '<td style="padding:8px 10px;"><span style="background:' + statusColor + '22;color:' + statusColor + ';padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;">' + escapeHtml(statusLabel || 'open') + '</span></td>'
-                        + '<td style="padding:8px 10px;"><button class="btn btn-secondary btn-sm">View</button></td>'
+                    html += '<tr class="ticket-row is-link" data-id="' + escapeHtml(t.id) + '">'
+                        + '<td><span class="strong">' + escapeHtml(t.name || '\u2014') + '</span><span class="sub">' + date + '</span></td>'
+                        + '<td>' + escapeHtml(t.category || '\u2014') + '</td>'
+                        + '<td>' + (t.priority ? '<span class="pill ' + priorityPill + '">' + escapeHtml(t.priority) + '</span>' : '\u2014') + '</td>'
+                        + '<td class="preview">' + escapeHtml(preview) + '</td>'
+                        + '<td class="nowrap muted">Phase ' + escapeHtml(t.phase || 1) + '</td>'
+                        + '<td><span class="pill ' + statusPill + '">' + escapeHtml(statusLabel || 'open') + '</span></td>'
+                        + '<td class="shrink"><button class="btn btn-secondary btn-sm">View</button></td>'
                         + '</tr>';
                 });
 
-                html += '</tbody></table>';
+                html += '</tbody></table></div>';
                 container.innerHTML = html;
             }).catch(() => {
                 container.innerHTML = '<div class="empty-state"><p>Failed to load tickets.</p></div>';
@@ -3849,9 +3999,9 @@
                 const date = new Date(t.timestamp).toLocaleString();
                 document.getElementById('ticketDetailTitle').textContent = t.category + ' \u2014 ' + t.priority + ' Priority';
                 document.getElementById('ticketDetailMeta').innerHTML =
-                    '<span>\ud83d\udc64 ' + escapeHtml(t.name || '\u2014') + '</span>'
-                    + '<span>\ud83d\udce7 ' + escapeHtml(t.email || '\u2014') + '</span>'
-                    + '<span>\ud83d\udd50 ' + date + '</span>';
+                    '<span><strong>From:</strong> ' + escapeHtml(t.name || '\u2014') + '</span>'
+                    + '<span><strong>Email:</strong> ' + escapeHtml(t.email || '\u2014') + '</span>'
+                    + '<span><strong>Sent:</strong> ' + date + '</span>';
                 document.getElementById('ticketDetailMessage').textContent = t.message || '';
                 document.getElementById('ticketDetailStatus').value = t.status || 'open';
                 document.getElementById('ticketDetailPhase').value = String(t.phase || 1);
@@ -3901,7 +4051,7 @@
             const statEl = document.getElementById('statOpenTickets');
             if (statEl) {
                 statEl.textContent = count;
-                statEl.style.color = count > 0 ? '#e67e22' : 'var(--clx-text-muted)';
+                statEl.style.color = count > 0 ? 'var(--clx-warning)' : 'var(--clx-text-muted)';
             }
             const badge = document.getElementById('tabBadgeTickets');
             if (badge) {
