@@ -134,6 +134,8 @@
         .adm-check-row input { margin-top: 2px; flex-shrink: 0; accent-color: var(--clx-accent); }
         .adm-check-box { padding: 10px 12px; background: var(--clx-bg-surface-2); border-radius: var(--clx-radius-md); border: 1px solid var(--clx-border); }
         .adm-btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .adm-announce-row { margin-top: 8px; justify-content: flex-end; }
+        .adm-announce-row .updated-label { margin-right: auto; }
         .adm-btn-row.is-end { justify-content: flex-end; margin-top: 20px; }
         .adm-btn-row.is-split { justify-content: space-between; }
         .adm-mt { margin-top: 12px; }
@@ -682,6 +684,31 @@
                     <button class="btn btn-secondary btn-sm" onclick="showAdminSection('logs')">View Logs</button>
                     <button class="btn btn-secondary btn-sm" onclick="showAdminSection('tools')">Tools &amp; Config</button>
                     <button class="btn btn-danger-outline btn-sm admin-only" onclick="showAdminSection('danger')">Danger Zone</button>
+                </div>
+            </div>
+            <!-- Announcements: the alert (red) and notice (yellow) banners shown on every page -->
+            <div class="card" id="announceCard">
+                <div class="card-header"><span>Announcements</span></div>
+                <div class="card-body">
+                    <p class="adm-notice">Shown as a banner at the top of every page for everyone signed in, until you clear it.</p>
+                    <div class="adm-field">
+                        <label class="adm-field-label" for="announceAlertText">Alert (red)</label>
+                        <textarea id="announceAlertText" class="adm-input" rows="2" maxlength="300" placeholder="Urgent: something everyone must see"></textarea>
+                        <div class="adm-btn-row adm-announce-row">
+                            <span class="updated-label" id="announceAlertNow">Not showing</span>
+                            <button class="btn btn-secondary btn-sm" onclick="clearAnnouncement('alert')">Clear</button>
+                            <button class="btn btn-primary btn-sm" onclick="postAnnouncement('alert')">Post alert</button>
+                        </div>
+                    </div>
+                    <div class="adm-field">
+                        <label class="adm-field-label" for="announceFyiText">Notice (yellow)</label>
+                        <textarea id="announceFyiText" class="adm-input" rows="2" maxlength="300" placeholder="FYI: a general update"></textarea>
+                        <div class="adm-btn-row adm-announce-row">
+                            <span class="updated-label" id="announceFyiNow">Not showing</span>
+                            <button class="btn btn-secondary btn-sm" onclick="clearAnnouncement('fyi')">Clear</button>
+                            <button class="btn btn-primary btn-sm" onclick="postAnnouncement('fyi')">Post notice</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1423,7 +1450,52 @@
                 fyiBanner.style.display = 'none';
                 document.body.classList.remove('has-fyi');
             }
+            renderAnnounceStatus(data);
         });
+
+        // ---- Announcements card: post / clear the banners every page listens to ----
+        // Same shape the retired chat command wrote: { message, timestamp }.
+        function renderAnnounceStatus(data) {
+            [['alert', 'announceAlertNow'], ['fyi', 'announceFyiNow']].forEach(function (pair) {
+                const el = document.getElementById(pair[1]);
+                if (!el) return;
+                const a = data && data[pair[0]];
+                if (a && a.message) {
+                    const when = a.timestamp ? new Date(a.timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+                    el.textContent = 'Showing now' + (when ? ' (posted ' + when + ')' : '') + ': ' + a.message;
+                } else {
+                    el.textContent = 'Not showing';
+                }
+            });
+        }
+
+        function postAnnouncement(kind) {
+            const box = document.getElementById(kind === 'alert' ? 'announceAlertText' : 'announceFyiText');
+            const msg = (box && box.value || '').trim().slice(0, 300);
+            if (!msg) { showToast('Type a message first.', 'warning'); return; }
+            const label = kind === 'alert' ? 'alert' : 'notice';
+            showConfirmModal('Post ' + label + '?', 'Everyone signed in will see this at the top of every page: "' + msg + '"', async function () {
+                try {
+                    await announcementsRef.child(kind).set({ message: msg, timestamp: firebase.database.ServerValue.TIMESTAMP });
+                    box.value = '';
+                    showToast((kind === 'alert' ? 'Alert' : 'Notice') + ' posted.', 'success');
+                } catch (e) {
+                    showToast('Could not post: ' + (e && e.message || e), 'error');
+                }
+            }, { confirmText: 'Post ' + label });
+        }
+
+        function clearAnnouncement(kind) {
+            const label = kind === 'alert' ? 'alert' : 'notice';
+            showConfirmModal('Clear ' + label + '?', 'The ' + label + ' banner will disappear for everyone.', async function () {
+                try {
+                    await announcementsRef.child(kind).remove();
+                    showToast((kind === 'alert' ? 'Alert' : 'Notice') + ' cleared.', 'success');
+                } catch (e) {
+                    showToast('Could not clear: ' + (e && e.message || e), 'error');
+                }
+            }, { confirmText: 'Clear ' + label, danger: true });
+        }
 
         function setAdminUiVisible(isVisible) {
             const overlay = document.getElementById('loginOverlay');
