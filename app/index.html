@@ -1472,6 +1472,15 @@
             .mobile-action-bar { display: none; }
             .rn-sticky { position: static; }
         }
+        /* Phone keyboard open (html.rn-kb, set from visualViewport by the
+           focus code at the end of the page): focus scrolling clears the
+           keyboard (--rn-kb-h) instead of the bottom bars it covers, and
+           the top clears whichever is lower, the top bars or the edge of
+           the visible area (--rn-vv-top, when the browser pans it). */
+        :root.rn-kb {
+            scroll-padding-top: max(calc(var(--rn-pad-head) + var(--rn-pad-banner) + var(--rn-sticky-h, 0px)), var(--rn-vv-top, 0px));
+            scroll-padding-bottom: calc(var(--rn-kb-h, 0px) + 12px);
+        }
         .rn-secbtn {
             display: flex;
             align-items: center;
@@ -11816,6 +11825,246 @@
             } else {
                 wireToolbars();
             }
+        })();
+    </script>
+    <script>
+        // ================================================================
+        //  KEYBOARD AND PHONE FOCUS. Display only: no button text, onclick,
+        //  field value, draft, storage key or export changes here.
+        //  1. Roving tabindex: every formatting toolbar and every chip row
+        //     (H2T quick fills, common meds, recent meds) is ONE Tab stop.
+        //     Arrows move inside it (Up/Down by visual row in chip rows),
+        //     Home/End jump to the ends, Enter/Space work as before. The
+        //     stop is the last item focused or clicked, else the first.
+        //  2. A focused field is kept clear of the sticky bars and of a
+        //     phone keyboard (visualViewport). Desktop with a mouse is left
+        //     to the browser and the page's scroll-padding.
+        // ================================================================
+        (function () {
+            const RV_GROUPS = [
+                { sel: '.rt-toolbar', items: ':scope > button', role: 'toolbar', rows: false },
+                { sel: '.quick-fills', items: ':scope > .quick-fill', role: 'group', rows: true, suffix: ' quick fills' },
+                { sel: '.qe-chiprow', items: ':scope > button', role: 'group', rows: true, suffix: ' medications' },
+                { sel: '.med-recents', items: ':scope > button', role: 'group', rows: true, name: 'Recent medications' }
+            ];
+            const RV_HEAD = 'h2, h3, h4, h5, legend, label, .qe-eyebrow, span';
+
+            // Group name: the nearest heading before it (its own row, then up
+            // to two parents up)
+            function rvName(g, cfg) {
+                if (cfg.name) return cfg.name;
+                let n = g;
+                for (let up = 0; n && up < 3; up++, n = n.parentElement) {
+                    for (let s = n.previousElementSibling; s; s = s.previousElementSibling) {
+                        if (s.matches(RV_HEAD)) {
+                            const t = s.textContent.replace(/\s+/g, ' ').trim();
+                            if (t) return t + (cfg.suffix || '');
+                        }
+                    }
+                }
+                return '';
+            }
+
+            function rvItems(g) {
+                return Array.from(g.querySelectorAll(g.__rv.items)).filter(el => !el.disabled && !el.hidden);
+            }
+
+            // Exactly one item has tabindex 0: the current one if it is
+            // still in the group, else the first
+            function rvSync(g) {
+                const items = rvItems(g);
+                if (!items.length) return;
+                const cur = items.includes(g.__rvCur) ? g.__rvCur : items[0];
+                g.__rvCur = cur;
+                items.forEach(el => {
+                    const t = el === cur ? 0 : -1;
+                    if (el.tabIndex !== t || !el.hasAttribute('tabindex')) el.tabIndex = t;
+                });
+            }
+
+            function rvSet(g, el) {
+                if (g.__rvCur === el) return;
+                g.__rvCur = el;
+                rvSync(g);
+            }
+
+            // Up/Down in a wrapping row: the item on the next row up or down
+            // whose centre is nearest this one's
+            function rvRow(items, i, dir) {
+                const rs = items.map(el => el.getBoundingClientRect());
+                const c = rs[i], cx = c.left + c.width / 2;
+                let rowTop = null;
+                rs.forEach(r => {
+                    if (dir > 0 ? r.top >= c.bottom - 2 : r.bottom <= c.top + 2) {
+                        if (rowTop === null || (dir > 0 ? r.top < rowTop : r.top > rowTop)) rowTop = r.top;
+                    }
+                });
+                if (rowTop === null) return -1;
+                let best = -1, bestD = Infinity;
+                rs.forEach((r, j) => {
+                    if (Math.abs(r.top - rowTop) > 4) return;
+                    const d = Math.abs(r.left + r.width / 2 - cx);
+                    if (d < bestD) { bestD = d; best = j; }
+                });
+                return best;
+            }
+
+            function rvKey(e) {
+                if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+                const g = e.currentTarget;
+                const items = rvItems(g).filter(el => el.getClientRects().length);
+                const i = items.indexOf(e.target);
+                if (i < 0) return;
+                let n = -1;
+                if (e.key === 'ArrowRight') n = Math.min(i + 1, items.length - 1);
+                else if (e.key === 'ArrowLeft') n = Math.max(i - 1, 0);
+                else if (e.key === 'Home') n = 0;
+                else if (e.key === 'End') n = items.length - 1;
+                else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && g.__rv.rows) {
+                    n = rvRow(items, i, e.key === 'ArrowDown' ? 1 : -1);
+                    if (n < 0) return; // first or last row: the page scrolls as usual
+                } else return;
+                e.preventDefault();
+                rvSet(g, items[n]);
+                items[n].focus();
+            }
+
+            function rvFocus(e) {
+                const g = e.currentTarget;
+                if (rvItems(g).includes(e.target)) rvSet(g, e.target);
+            }
+
+            // A mouse click or tap moves the stop too (toolbar buttons keep
+            // focus in the editor, so focusin alone would miss them)
+            function rvClick(e) {
+                const g = e.currentTarget;
+                const items = rvItems(g);
+                const el = items.find(x => x === e.target || x.contains(e.target));
+                if (el) rvSet(g, el);
+            }
+
+            function rvInit(g, cfg) {
+                if (!g.__rv) {
+                    g.__rv = cfg;
+                    if (!g.hasAttribute('role')) g.setAttribute('role', cfg.role);
+                    if (!g.hasAttribute('aria-label') && !g.hasAttribute('aria-labelledby')) {
+                        const name = rvName(g, cfg);
+                        if (name) g.setAttribute('aria-label', name);
+                    }
+                    g.addEventListener('keydown', rvKey);
+                    g.addEventListener('focusin', rvFocus);
+                    g.addEventListener('click', rvClick);
+                }
+                rvSync(g);
+            }
+
+            function rvScan() {
+                RV_GROUPS.forEach(cfg => document.querySelectorAll(cfg.sel).forEach(g => rvInit(g, cfg)));
+            }
+
+            // Groups added or re-rendered later (formatting toolbars, the
+            // recent-meds row): one scan per frame. Typing in an editor is
+            // ignored.
+            let rvRaf = 0;
+            const rvMo = new MutationObserver(muts => {
+                if (rvRaf) return;
+                const real = muts.some(m => m.addedNodes.length &&
+                    !(m.target.closest && m.target.closest('.rt-editor')));
+                if (real) rvRaf = requestAnimationFrame(() => { rvRaf = 0; rvScan(); });
+            });
+
+            // ---- 2. Focused field clear of the bars and the keyboard ----
+            const FV_FIELD = 'input:not([type="hidden"]), textarea, select, [contenteditable]:not([contenteditable="false"])';
+            const fvCoarse = window.matchMedia('(pointer: coarse)');
+            const fvReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+            const fv = { kb: 0, top: 0, raf: 0, timer: 0 };
+
+            // Keyboard height and pan offset from visualViewport, into
+            // --rn-kb-h / --rn-vv-top and html.rn-kb (CSS above turns them
+            // into scroll-padding). Pinch zoom and small changes (a browser
+            // bar showing or hiding) count as no keyboard.
+            function fvMeasure() {
+                fv.raf = 0;
+                const v = window.visualViewport;
+                const root = document.documentElement;
+                let kb = 0, top = 0;
+                if (v && v.scale < 1.01) {
+                    top = Math.max(0, Math.round(v.offsetTop));
+                    kb = Math.max(0, Math.round(root.clientHeight - top - v.height));
+                }
+                if (kb < 80) { kb = 0; top = 0; }
+                if (kb === fv.kb && top === fv.top) return;
+                fv.kb = kb; fv.top = top;
+                root.style.setProperty('--rn-kb-h', kb + 'px');
+                root.style.setProperty('--rn-vv-top', top + 'px');
+                root.classList.toggle('rn-kb', kb > 0);
+            }
+
+            function fvInFixed(el) {
+                for (let n = el; n && n !== document.body; n = n.parentElement) {
+                    if (getComputedStyle(n).position === 'fixed') return true;
+                }
+                return false;
+            }
+
+            // 'nearest' when the field is partly under a bar or the keyboard,
+            // 'start' for an editor taller than the clear area that is
+            // (almost) out of it, false when nothing needs to move
+            function fvCovered(el) {
+                const r = el.getBoundingClientRect();
+                if (!r.width && !r.height) return false;
+                const root = document.documentElement;
+                const cs = getComputedStyle(root);
+                const top = parseFloat(cs.scrollPaddingTop) || 0;
+                const bottom = root.clientHeight - (parseFloat(cs.scrollPaddingBottom) || 0);
+                if (bottom - top < 48) return false;
+                if (r.height > bottom - top) return (r.top > bottom - 48 || r.bottom < top + 48) ? 'start' : false;
+                return (r.top < top - 1 || r.bottom > bottom + 1) ? 'nearest' : false;
+            }
+
+            function fvReveal() {
+                const el = document.activeElement;
+                if (!el || !el.matches || !el.matches(FV_FIELD)) return;
+                // Desktop with a mouse and no keyboard: nothing to do
+                if (!fv.kb && !fvCoarse.matches) return;
+                // A section jump or an open sheet owns the scroll
+                if (typeof rn !== 'undefined' && rn && (rn.lockUntil > Date.now() || rn.open)) return;
+                if (fvInFixed(el)) return;
+                const how = fvCovered(el);
+                if (!how) return;
+                el.scrollIntoView({ block: how, inline: 'nearest', behavior: fvReduce.matches ? 'instant' : 'smooth' });
+            }
+
+            document.addEventListener('focusin', e => {
+                const t = e.target;
+                if (!t || !t.matches || !t.matches(FV_FIELD)) return;
+                requestAnimationFrame(() => { fvMeasure(); fvReveal(); });
+            });
+
+            // Keyboard opening/closing or rotation: measure each frame, check
+            // the focused field once it settles. A plain pan (scroll) only
+            // re-measures, so reading away from the field is never undone.
+            function fvOnResize() {
+                if (!fv.raf) fv.raf = requestAnimationFrame(fvMeasure);
+                clearTimeout(fv.timer);
+                fv.timer = setTimeout(fvReveal, 150);
+            }
+            function fvOnScroll() {
+                if (!fv.raf) fv.raf = requestAnimationFrame(fvMeasure);
+            }
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', fvOnResize);
+                window.visualViewport.addEventListener('scroll', fvOnScroll);
+            }
+            window.addEventListener('resize', fvOnResize);
+
+            function start() {
+                rvScan();
+                rvMo.observe(document.body, { childList: true, subtree: true });
+                fvMeasure();
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+            else start();
         })();
     </script>
 </body>
