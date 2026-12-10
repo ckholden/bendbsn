@@ -51,9 +51,17 @@ These were fixed in the July 2026 security pass. Preserve them:
    `emr` when editing rules.
 4. **Apps Script token** (`?token=...` in index/app/admin) is a shared secret
    visible in source — see `HANDOFF-appsscript-security.md` in the PARENT `BendBSN/`
-   folder (kept out of the deployed repo on purpose). `getUsers` is called
-   pre-auth during login, so it can't be gated behind a Firebase ID token; mutating
-   actions should be. If you rotate the token, update all 3 client call sites.
+   folder (kept out of the deployed repo on purpose). Since Dec 2026 the login page no
+   longer calls `getUsers` (it leaked the roster); the handoff lists the doGet routes
+   Christian should delete from the live script. Never paste a local `.gs` over the
+   live script (it is hardened and has drifted). If you rotate the token, update
+   every client call site (grep for `token=`).
+7. **Email goes only to the account's own auth address** (Dec 2026). Welcome emails are
+   sent server-side by Resend from `functions/index.js`, to the Firebase Auth email,
+   for accounts under 7 days old, once per account (server-only `welcomeEmailLog`).
+   `userProfiles/{uid}/email` is `.validate`d to match `auth.token.email` (admins and
+   instructors excepted), and clients cannot write `notificationLog`. EmailJS and
+   formsubmit are retired: never re-add them or any client-side mail sender.
 5. **Login error handling** (`index.html`): infra failures (network / expired API key /
    internal) show a "connection problem, not your password" message — do NOT collapse
    this back into the generic "Invalid email or password" catch-all. That masking is
@@ -121,6 +129,17 @@ Header HTML is kept inline for instant render (no FOUC).
 - `/logo.png` is now a PNG of the light wordmark. The old stethoscope art and its ChatGPT
   source are retired.
 
+### Design system notes (Dec 2026, redesign Part E)
+- Tokens are `--clx-*` in `shared/clinical-ui.css`. Type scale `--clx-type-xs…3xl` =
+  12/13/15/17/21/28/40. `--clx-type-legacy-*` only keeps older pages at their old sizes;
+  don't use it in new code. `--clx-panel-*` is retired.
+- Shared table styling is opt-in: add `class="clx-table"`. The packet's `cap-*` tables
+  are listed in the selector by their own classes, because `cap-renderers.js` is frozen.
+- tos/privacy load `/shared/theme-init.js` (their CSP blocks inline scripts).
+- Fonts are self-hosted (`/shared/fonts/`); no Google Fonts hosts in any CSP.
+- RN Notes chip rows and rich-text toolbars use roving tabindex (one Tab stop per
+  group); `/app/?format=<type>[&resume=1]` and `/app/#doc=<id>` deep links come from Home.
+
 ### Docx Export CDN
 - **IMPORTANT**: Must use `build/index.umd.js` (NOT `build/index.js` which is ES module and won't expose `docx` global)
 - APA/Clinical: `https://unpkg.com/docx@8.2.2/build/index.umd.js`
@@ -148,8 +167,12 @@ re-add their nav links, rules, or functions.
 - **Cloud Functions**: `cleanupStalePresence`, `onDMSent` and `onChatMention` were
   deleted from `functions/index.js`. They must also be removed from Firebase — run
   `firebase deploy --only functions` and accept the prompt to delete functions missing
-  from source. Remaining: `sendDailyWelcomeEmails`, `setAdminClaim`,
-  `bootstrapAdminClaims`, `backfillTenantId`.
+  from source. Current functions (Dec 2026): `sendDailyWelcomeEmails` (daily catch-up),
+  `sendWelcomeEmailOnSignup` (RTDB create trigger; also emails the owner a new-account
+  notice), `adminSendWelcomeEmail` and `sendTestWelcomeEmail` (admin-only callables),
+  `onTicketCreated` (emails the owner about new `appTickets`, capped per day),
+  `setAdminClaim`, `bootstrapAdminClaims`, `backfillTenantId`. Mail goes through Resend
+  (secret `RESEND_API_KEY`).
 - **Database rules**: the `chat`, `directMessages`, `community`, `groupChats`,
   `userFCMTokens`, `userDMs` and `userLastSeen` nodes were removed from
   `database.rules.json`, so those paths now fall under the root deny. Existing RTDB
