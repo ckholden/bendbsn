@@ -1688,6 +1688,9 @@
             color: var(--clx-text-muted);
         }
         #focusGroup .rn-hint { margin: 6px 0 0; }
+        .h2t-title-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+        .h2t-title-pick label { font-weight: 600; font-size: var(--rn-type-sm); }
+        .h2t-title-pick select { width: auto; min-width: 220px; min-height: 44px; }
 
         /* ---- Section cards: each note section and H2T section ---- */
         .rn-docs .note-fields > .form-group,
@@ -3966,6 +3969,13 @@
             <div id="h2tFields" class="note-fields">
                 <h3 class="rn-h2 rn-h2-first" id="section-h2t">Head-to-Toe Assessment</h3>
                 <p class="rn-hint">Click quick-fill buttons to insert common findings, then edit as needed.</p>
+                <div class="h2t-title-pick">
+                    <label for="h2tExportTitle">Title on the export</label>
+                    <select id="h2tExportTitle">
+                        <option value="h2t">Head-to-Toe Assessment</option>
+                        <option value="shift">Shift Assessment</option>
+                    </select>
+                </div>
                 <div class="h2t-grid">
                     <div class="h2t-section">
                         <h4>Mental Status</h4>
@@ -4462,6 +4472,9 @@
                 }
             });
 
+            // H2T export title: "Head-to-Toe Assessment" or "Shift Assessment"
+            if (t === 'h2t') fullContent.h2tExportTitle = (document.getElementById('h2tExportTitle') || {}).value || 'h2t';
+
             // Also save header info
             fullContent.nurseName = formData.nurseName;
             fullContent.credentials = formData.credentials;
@@ -4848,6 +4861,9 @@
                 const el = document.getElementById(s.id);
                 if (el) el.value = content[s.id] != null ? content[s.id] : '';
             });
+            // H2T export title (older notes have none: Head-to-Toe)
+            const titlePick = document.getElementById('h2tExportTitle');
+            if (titlePick && t === 'h2t') titlePick.value = content.h2tExportTitle === 'shift' ? 'shift' : 'h2t';
             // Screening selects (saved for every note type; older docs only for H2T)
             SCREENING_SELECT_GROUPS.forEach(([prefix, count]) => {
                 for (let i = 1; i <= count; i++) {
@@ -5422,6 +5438,15 @@
         const NOTE_TYPE_LABELS = {dar:'DAR', darp:'DARP', soap:'SOAP', soapie:'SOAPIE', sbar:'SBAR', pie:'PIE', h2t:'Head-to-Toe Assessment', narrative:'Narrative Note', birp:'BIRP (Behavioral Health)', ipass:'I-PASS Shift Handoff'};
         const DOC_TITLES = {sbar:'Nursing Handoff Report', ipass:'Nursing Handoff Report', h2t:'Nursing Assessment'};
         function noteTypeLabel(t) { return NOTE_TYPE_LABELS[t] || String(t || ''); }
+        // Export label for the note being exported. H2T lets the student title it
+        // "Shift Assessment" instead (#h2tExportTitle, saved with drafts and notes).
+        function exportNoteLabel() {
+            if (currentNoteType === 'h2t') {
+                const pick = document.getElementById('h2tExportTitle');
+                if (pick && pick.value === 'shift') return 'Shift Assessment';
+            }
+            return noteTypeLabel(currentNoteType);
+        }
         function docTitle() { return DOC_TITLES[currentNoteType] || 'Nursing Progress Note'; }
 
         // Display current user (use displayName for friendly name)
@@ -10253,7 +10278,8 @@
             const safe = v => String(v || '').replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
             const rawPatient = ((document.getElementById('patientId') || {}).value || '').trim();
             const lastName = safe(rawName.split('@')[0].split(/\s+/).pop()) || 'Student';
-            const fileStem = [noteDateForFilename, safe(noteTime), safe(currentNoteType).toUpperCase(),
+            const typeTag = exportNoteLabel() === 'Shift Assessment' ? 'SHIFT' : safe(currentNoteType).toUpperCase();
+            const fileStem = [noteDateForFilename, safe(noteTime), typeTag,
                 safe(rawPatient).slice(0, 24) || 'Pt', lastName].filter(Boolean).join('_');
             return {
                 nurseName: nurseName,
@@ -10393,7 +10419,7 @@
             const d = getFormData();
             const nc = getNoteContent();
             const out = [];
-            out.push(`Note Type: ${noteTypeLabel(currentNoteType)}`);
+            out.push(`Note Type: ${exportNoteLabel()}`);
             out.push(`Nurse: ${d.nurseName}` + (d.credentials ? ', ' + d.credentials : ''));
             out.push(`Date/Time: ${d.noteDate} @ ${d.noteTime}`);
             if (d.unit) out.push(`Unit: ${d.unit}`);
@@ -10530,7 +10556,7 @@
             doc.text(docTitle(), pw/2, 12, {align:'center'});
             doc.setFontSize(11);
             doc.setFont('helvetica','normal');
-            doc.text(noteTypeLabel(currentNoteType), pw/2, 22, {align:'center'});
+            doc.text(exportNoteLabel(), pw/2, 22, {align:'center'});
 
             y = 36;
             doc.setTextColor(0);
@@ -10864,7 +10890,7 @@
 
             // Running footer so loose pages stay identifiable: patient | type | date, Page X of Y
             const totalPages = doc.getNumberOfPages();
-            const footLeft = [d.patientId !== 'N/A' ? d.patientId : '', noteTypeLabel(currentNoteType), d.noteDate].filter(Boolean).join('  |  ');
+            const footLeft = [d.patientId !== 'N/A' ? d.patientId : '', exportNoteLabel(), d.noteDate].filter(Boolean).join('  |  ');
             for (let pg = 1; pg <= totalPages; pg++) {
                 doc.setPage(pg);
                 doc.setFont('helvetica', 'normal');
@@ -10984,7 +11010,7 @@
 
                 // Note type
                 ch.push(new Paragraph({
-                    children: [new TextRun({text: noteTypeLabel(currentNoteType), size: 22, color: '1f4e79'})],
+                    children: [new TextRun({text: exportNoteLabel(), size: 22, color: '1f4e79'})],
                     alignment: AlignmentType.CENTER,
                     spacing: {after: 200}
                 }));
@@ -11439,7 +11465,7 @@
             const d = getFormData();
             const pid = ((document.getElementById('patientId') || {}).value || '').trim();
             document.getElementById('reviewSummary').textContent = [
-                noteTypeLabel(currentNoteType),
+                exportNoteLabel(),
                 pid || 'No patient ID',
                 d.noteDate + ' @ ' + d.noteTime,
                 d.credentials || 'No role set'
