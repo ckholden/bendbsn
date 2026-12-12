@@ -937,6 +937,18 @@ window.bsnPurgeLocalUserData = function () {
         });
     }
 
+    // Email verification (Dec 2026). Keep in sync with VERIFY_EMAIL_AFTER in /index.html.
+    // Email/password accounts created after this moment must confirm their address;
+    // Google accounts arrive verified and older accounts are grandfathered.
+    var VERIFY_EMAIL_AFTER = 1797033600000; // 2026-12-12T00:00Z
+    function needsEmailVerification(user) {
+        if (!user || user.emailVerified) return false;
+        var providers = (user.providerData || []).map(function (p) { return p && p.providerId; });
+        if (providers.indexOf('password') === -1 || providers.indexOf('google.com') !== -1) return false;
+        var created = Date.parse(user.metadata && user.metadata.creationTime) || 0;
+        return created > VERIFY_EMAIL_AFTER;
+    }
+
     var attempts = 0;
     function tryInit() {
         attempts++;
@@ -947,6 +959,16 @@ window.bsnPurgeLocalUserData = function () {
         try {
             firebase.auth().onAuthStateChanged(function (user) {
                 if (!user || !user.uid) return;
+                // New email/password accounts must confirm their address first; the
+                // sign-in page shows the "Check your email" step.
+                if (needsEmailVerification(user) &&
+                    location.pathname !== '/' && location.pathname !== '/index.html') {
+                    ['bendbsn_auth', 'bendbsn_user', 'bendbsn_displayName', 'bendbsn_uid'].forEach(function (k) {
+                        try { localStorage.removeItem(k); } catch (e) {}
+                    });
+                    location.replace('/');
+                    return;
+                }
                 try { startBanWatch(); } catch (e) {}
                 var ref = firebase.database().ref('userActions/' + user.uid);
                 ref.on('value', function (snap) {

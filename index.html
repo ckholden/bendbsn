@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://us-central1-bendbsn-17377.cloudfunctions.net wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <script>(function(){var t=null;try{t=localStorage.getItem('bendbsn_theme')}catch(e){}if(t!=='light'&&t!=='dark')t=(t==null&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -734,6 +734,26 @@
     </div>
 
 
+    <!-- Verify Email Modal (email/password accounts created after VERIFY_EMAIL_AFTER) -->
+    <div class="modal" id="verifyEmailModal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="verifyEmailTitle" aria-describedby="verifyEmailIntro">
+            <div class="modal-header">
+                <h2 id="verifyEmailTitle" tabindex="-1">Check your email</h2>
+            </div>
+            <div class="modal-body">
+                <p class="modal-intro" id="verifyEmailIntro">We sent a link to <strong id="verifyEmailAddress"></strong>. Open it to confirm your address, then come back and press <strong>I've confirmed it</strong>. If you can't find it, check your spam or junk folder.</p>
+                <div class="form-status" aria-live="polite">
+                    <div class="error-message" id="verifyEmailErrorMsg"></div>
+                    <div class="success-message" id="verifyEmailSuccessMsg"></div>
+                </div>
+
+                <button type="button" class="btn" id="verifyEmailCheckBtn" onclick="verifyEmailCheck()">I've confirmed it</button>
+                <button type="button" class="btn btn-quiet" id="verifyEmailResendBtn" onclick="verifyEmailResend()">Send the link again</button>
+                <button type="button" class="btn btn-quiet" id="verifyEmailSignOutBtn" onclick="verifyEmailSignOut()">Use a different account</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Google Role Selection Modal (for first-time Google users) -->
     <div class="modal" id="googleRoleModal">
         <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="googleRoleTitle" aria-describedby="googleRoleIntro">
@@ -770,6 +790,130 @@
 
     <script>
 
+        // ====== EMAIL VERIFICATION (Dec 2026) ======
+        // Email/password accounts created after VERIFY_EMAIL_AFTER must confirm their
+        // address before using the app. Google accounts arrive verified, and older
+        // accounts are grandfathered. Keep in sync with VERIFY_EMAIL_AFTER in shared/header.js.
+        const VERIFY_EMAIL_AFTER = 1797033600000; // 2026-12-12T00:00Z
+        function needsEmailVerification(user) {
+            if (!user || user.emailVerified) return false;
+            const providers = (user.providerData || []).map(p => p && p.providerId);
+            if (providers.indexOf('password') === -1 || providers.indexOf('google.com') !== -1) return false;
+            const created = Date.parse(user.metadata && user.metadata.creationTime) || 0;
+            return created > VERIFY_EMAIL_AFTER;
+        }
+
+        function verifyEmailMsg(kind, text) {
+            const err = document.getElementById('verifyEmailErrorMsg');
+            const ok = document.getElementById('verifyEmailSuccessMsg');
+            err.classList.remove('show'); ok.classList.remove('show');
+            if (!text) return;
+            const el = kind === 'error' ? err : ok;
+            el.textContent = text;
+            el.classList.add('show');
+        }
+
+        // Sends the confirm link from hello@bendbsn.com (Cloud Function sendVerificationEmail,
+        // through Resend). If the function can't be reached or fails, falls back to Firebase's
+        // own email (from noreply@bendbsn-17377.firebaseapp.com). A rate-limit answer is passed
+        // on as auth/too-many-requests and never falls back.
+        const VERIFY_FN_URL = 'https://us-central1-bendbsn-17377.cloudfunctions.net/sendVerificationEmail';
+        async function sendVerificationLink(user) {
+            try {
+                const token = await user.getIdToken();
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 15000);
+                let res, body = {};
+                try {
+                    res = await fetch(VERIFY_FN_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                        body: JSON.stringify({ data: {} }),
+                        signal: ctrl.signal
+                    });
+                    body = await res.json().catch(() => ({}));
+                } finally { clearTimeout(timer); }
+                if (res.ok && body && body.result) return body.result;
+                const status = body && body.error && body.error.status;
+                if (status === 'RESOURCE_EXHAUSTED') throw { code: 'auth/too-many-requests', fromFn: true };
+                throw new Error('sendVerificationEmail failed: ' + (status || res.status));
+            } catch (e) {
+                if (e && e.fromFn) throw e;
+                console.warn('Falling back to Firebase verification email:', e && e.message);
+                return user.sendEmailVerification({ url: location.origin + '/' });
+            }
+        }
+
+        function showVerifyEmailModal(user, note) {
+            _preventAuthRedirect = true;
+            ['bendbsn_auth','bendbsn_user','bendbsn_displayName','bendbsn_uid'].forEach(k => localStorage.removeItem(k));
+            document.getElementById('verifyEmailAddress').textContent = user.email || 'your email';
+            verifyEmailMsg(note ? 'ok' : '', note || '');
+            document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
+            document.getElementById('verifyEmailModal').classList.add('show');
+            const title = document.getElementById('verifyEmailTitle');
+            if (title) title.focus();
+        }
+
+        async function verifyEmailCheck() {
+            const user = auth.currentUser;
+            const btn = document.getElementById('verifyEmailCheckBtn');
+            if (!user) { verifyEmailSignOut(); return; }
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>Checking...';
+            try {
+                await user.reload();
+                const fresh = auth.currentUser;
+                if (!fresh || !fresh.emailVerified) {
+                    verifyEmailMsg('error', "We can't see the confirmation yet. Open the link in the email first, then press this button again.");
+                    return;
+                }
+                // Refresh the ID token so it carries email_verified = true.
+                await fresh.getIdToken(true).catch(() => {});
+                const name = fresh.displayName || (fresh.email ? fresh.email.split('@')[0] : '');
+                localStorage.setItem('bendbsn_auth', 'true');
+                localStorage.setItem('bendbsn_user', fresh.email || '');
+                if (!localStorage.getItem('bendbsn_displayName')) localStorage.setItem('bendbsn_displayName', name);
+                localStorage.setItem('bendbsn_uid', fresh.uid || '');
+                localStorage.setItem('bendbsn_login_at', String(Date.now()));
+                try { sessionStorage.setItem('bendbsn_show_affirmation', '1'); } catch (e) {}
+                await Promise.race([logLoginEvent(fresh.email, name, true), new Promise(r => setTimeout(r, 4000))]);
+                _preventAuthRedirect = false;
+                window.location.href = '/home/';
+            } catch (e) {
+                console.error('Verification check failed:', e);
+                verifyEmailMsg('error', "Can't reach the sign-in service right now. Check your connection and try again.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = "I've confirmed it";
+            }
+        }
+
+        async function verifyEmailResend() {
+            const user = auth.currentUser;
+            const btn = document.getElementById('verifyEmailResendBtn');
+            if (!user) { verifyEmailSignOut(); return; }
+            btn.disabled = true;
+            try {
+                await sendVerificationLink(user);
+                verifyEmailMsg('ok', 'Sent. The newest link is the one that works.');
+            } catch (e) {
+                verifyEmailMsg('error', e && e.code === 'auth/too-many-requests'
+                    ? 'Too many emails in a short time. Wait a few minutes, then try again.'
+                    : "Couldn't send the email. Check your connection and try again.");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function verifyEmailSignOut() {
+            ['bendbsn_auth','bendbsn_user','bendbsn_displayName','bendbsn_uid','bendbsn_login_at'].forEach(k => localStorage.removeItem(k));
+            document.getElementById('verifyEmailModal').classList.remove('show');
+            verifyEmailMsg('', '');
+            auth.signOut().catch(() => {}).finally(() => { _preventAuthRedirect = false; });
+        }
+        // ====== END EMAIL VERIFICATION ======
+
         async function handleLogin(event) {
             event.preventDefault();
 
@@ -789,6 +933,15 @@
                 // Sign in with Firebase Auth
                 const userCredential = await auth.signInWithEmailAndPassword(email, password);
                 const user = userCredential.user;
+
+                // New email accounts must confirm their address first.
+                if (needsEmailVerification(user)) {
+                    localStorage.setItem('bendbsn_login_at', String(Date.now()));
+                    showVerifyEmailModal(user);
+                    loginBtn.disabled = false;
+                    loginBtn.innerHTML = 'Sign in';
+                    return false;
+                }
 
                 // Get display name - use Firebase profile or fallback to email immediately
                 // Don't block login on external API calls
@@ -942,6 +1095,18 @@
 
                 // Remove any admin-created manual_ profile for this email (fire-and-forget)
                 cleanupManualProfile(email).catch(() => {});
+
+                // New email accounts confirm their address before using the app.
+                if (needsEmailVerification(user)) {
+                    let sent = true;
+                    try { await sendVerificationLink(user); }
+                    catch (e) { sent = false; console.error('Verification email failed:', e); }
+                    showVerifyEmailModal(user);
+                    if (!sent) verifyEmailMsg('error', "We couldn't send the email just now. Press Send the link again.");
+                    regBtn.disabled = false;
+                    regBtn.innerHTML = 'Create account';
+                    return false;
+                }
 
                 // Registration complete — navigate now that profile is written
                 _preventAuthRedirect = false;
@@ -1296,6 +1461,10 @@
                     auth.signOut().catch(() => {});
                     return;
                 }
+                if (needsEmailVerification(user)) {
+                    showVerifyEmailModal(user);
+                    return;
+                }
                 const goHome = () => {
                     if (_preventAuthRedirect) return;
                     localStorage.setItem('bendbsn_auth', 'true');
@@ -1411,8 +1580,13 @@
                 // Close any open modal
                 // The Google role modal is dismissed by signing out (cancelGoogleRole),
                 // never by just hiding it, or the signed-in user would have no profile.
+                // The verify-email modal is the same: Escape signs out (verifyEmailSignOut).
                 const modals = document.querySelectorAll('.modal.show');
-                modals.forEach(modal => { if (modal.id === 'googleRoleModal') { cancelGoogleRole(); return; } modal.classList.remove('show'); });
+                modals.forEach(modal => {
+                    if (modal.id === 'googleRoleModal') { cancelGoogleRole(); return; }
+                    if (modal.id === 'verifyEmailModal') { verifyEmailSignOut(); return; }
+                    modal.classList.remove('show');
+                });
             }
         });
 
@@ -1598,6 +1772,7 @@
                 { id: 'registerModal', cls: 'show', first: 'registerTitle' },
                 { id: 'forgotPasswordModal', cls: 'show', first: 'forgotEmail' },
                 { id: 'googleRoleModal', cls: 'show', first: 'googleRRole' },
+                { id: 'verifyEmailModal', cls: 'show', first: 'verifyEmailTitle' },
                 { id: 'iosInstallModal', cls: 'open', first: 'iosModalGotIt' }
             ];
             var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +

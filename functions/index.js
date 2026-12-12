@@ -407,6 +407,86 @@ exports.sendTestWelcomeEmail = onCall(
 );
 
 /**
+ * sendVerificationEmail
+ *
+ * Called by the sign-in page's "Check your email" step (Dec 2026). Emails the caller's own
+ * Firebase Auth address a link that confirms it, from hello@bendbsn.com through Resend, in
+ * place of Firebase's default noreply@<project>.firebaseapp.com email. Never takes an address
+ * or a continue URL from the client. Limited per account (server-only verifyEmailLog/{uid}):
+ * one send per VERIFY_SEND_GAP_MS, VERIFY_DAILY_CAP a day.
+ *
+ * Usage: POST https://us-central1-bendbsn-17377.cloudfunctions.net/sendVerificationEmail
+ *        with the caller's ID token (callable protocol, body {"data":{}}).
+ */
+const VERIFY_SEND_GAP_MS = 60 * 1000;
+const VERIFY_DAILY_CAP = 5;
+const VERIFY_CONTINUE_URL = 'https://bendbsn.com/';
+
+function verificationEmailText(name, link) {
+    return (
+        `Hi ${name},\n\n` +
+        `Thanks for signing up for BendBSN. Please confirm your email address by opening this link:\n\n` +
+        `${link}\n\n` +
+        `Then go back to BendBSN and press "I've confirmed it".\n\n` +
+        `If you didn't create a BendBSN account, you can ignore this email.\n`
+    );
+}
+
+exports.sendVerificationEmail = onCall(
+    { region: 'us-central1', secrets: [RESEND_API_KEY], timeoutSeconds: 30 },
+    async (request) => {
+        const auth = request.auth;
+        if (!auth) throw new HttpsError('unauthenticated', 'Authentication required.');
+        let user;
+        try {
+            user = await admin.auth().getUser(auth.uid);
+        } catch (e) {
+            throw new HttpsError('not-found', 'No sign-in record for this account.');
+        }
+        if (!user.email) throw new HttpsError('failed-precondition', 'This account has no email address.');
+        if (user.emailVerified) return { alreadyVerified: true };
+
+        // Per-account limit, claimed in a transaction so two quick presses cannot both send.
+        const now = Date.now();
+        const day = new Date(now).toISOString().slice(0, 10);
+        const logRef = admin.database().ref(`verifyEmailLog/${auth.uid}`);
+        const tx = await logRef.transaction((cur) => {
+            const c = cur || {};
+            const count = c.day === day ? (c.count || 0) : 0;
+            if (c.lastAt && now - c.lastAt < VERIFY_SEND_GAP_MS) return; // abort: too soon
+            if (count >= VERIFY_DAILY_CAP) return;                       // abort: daily cap
+            return { day, count: count + 1, lastAt: now };
+        });
+        if (!tx.committed) throw new HttpsError('resource-exhausted', 'Too many emails in a short time.');
+
+        let link;
+        try {
+            link = await admin.auth().generateEmailVerificationLink(user.email, { url: VERIFY_CONTINUE_URL });
+        } catch (e) {
+            logger.error(`sendVerificationEmail: link failed for uid=${auth.uid}: ${e && e.code} ${e && e.message}`);
+            if (e && /too-many|exceed/i.test(String(e.code) + String(e.message))) {
+                throw new HttpsError('resource-exhausted', 'Too many emails in a short time.');
+            }
+            throw new HttpsError('internal', 'Could not create the link.');
+        }
+
+        const name = cleanText(user.displayName, 60) || user.email.split('@')[0];
+        const result = await sendResendEmail(RESEND_API_KEY.value(), {
+            to: user.email,
+            subject: 'Confirm your BendBSN email',
+            text: verificationEmailText(name, link),
+            idempotencyKey: `verify-${auth.uid}-${now}`
+        });
+        if (!result.ok) {
+            logger.error(`sendVerificationEmail: Resend returned ${result.status} for uid=${auth.uid}: ${result.body}`);
+            throw new HttpsError('internal', `Resend returned ${result.status}.`);
+        }
+        logger.info(`sendVerificationEmail: sent to uid=${auth.uid} (resend id ${result.id})`);
+        return { sent: true };
+    }
+);
+
+/**
  * adminSendWelcomeEmail
  *
  * Admin-only callable behind the admin panel's welcome-email buttons (replaced EmailJS

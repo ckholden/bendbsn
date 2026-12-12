@@ -61,6 +61,14 @@ These were fixed in the July 2026 security pass. Preserve them:
    `userProfiles/{uid}/email` is `.validate`d to match `auth.token.email` (admins and
    instructors excepted), and clients cannot write `notificationLog`. EmailJS and
    formsubmit are retired: never re-add them or any client-side mail sender.
+8. **Email verification for new email/password accounts** (Dec 2026). Accounts created after
+   `VERIFY_EMAIL_AFTER` (2026-12-12T00:00Z, defined in both `index.html` and `shared/header.js`;
+   keep them equal) must confirm their address: the sign-in page shows a "Check your email"
+   modal, and header.js sends an unverified session on any other page back to `/`. Google
+   accounts and older accounts are exempt. The link is sent by the `sendVerificationEmail`
+   callable (Resend, hello@bendbsn.com, own Auth address only, 1/min and 5/day per account in
+   server-only `verifyEmailLog`), falling back to Firebase's own email if the function fails.
+   This is a client-side gate; the database rules do not check `email_verified`.
 5. **Login error handling** (`index.html`): infra failures (network / expired API key /
    internal) show a "connection problem, not your password" message — do NOT collapse
    this back into the generic "Invalid email or password" catch-all. That masking is
@@ -169,7 +177,7 @@ re-add their nav links, rules, or functions.
   from source. Current functions (Dec 2026): `sendDailyWelcomeEmails` (daily catch-up),
   `sendWelcomeEmailOnSignup` (RTDB create trigger; also emails the owner a new-account
   notice), `adminSendWelcomeEmail` and `sendTestWelcomeEmail` (admin-only callables),
-  `onTicketCreated` (emails the owner about new `appTickets`, capped per day),
+  `onTicketCreated` (emails the owner about new `appTickets`, capped per day), `sendVerificationEmail` (callable; the sign-up confirm link),
   `setAdminClaim`, `bootstrapAdminClaims`, `backfillTenantId`. Mail goes through Resend
   (secret `RESEND_API_KEY`).
 - **Database rules**: the `chat`, `directMessages`, `community`, `groupChats`,
