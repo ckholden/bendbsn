@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://script.google.com https://script.googleusercontent.com https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com https://www.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com wss://*.firebaseio.com; img-src 'self' data: blob: https:; frame-src https://www.google.com https://www.gstatic.com https://bendbsn-17377.firebaseapp.com https://accounts.google.com;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <script>(function(){var t=null;try{t=localStorage.getItem('bendbsn_theme')}catch(e){}if(t!=='light'&&t!=='dark')t=(t==null&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-theme',t)})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -770,8 +770,6 @@
 
     <script>
 
-        const API_URL = 'https://script.google.com/macros/s/AKfycbwJZ_2LLB4omX9sGWy1HA_GZx71L_evx1UbKnnq0e4Hg4_-lHTN90iAcf0voB-lCbLd/exec?token=bsn_k7x9m2p4';
-
         async function handleLogin(event) {
             event.preventDefault();
 
@@ -1242,17 +1240,6 @@
                     tenantId: "bendbsn"
                 });
 
-                const params = new URLSearchParams({
-                    action: "addUser",
-                    username: user.email,
-                    password: isGoogleUser ? "[Google Auth]" : "[Firebase Auth]",
-                    status: "approved",
-                    name: user.displayName || user.email.split("@")[0],
-                    email: user.email,
-                    role: roleData.label
-                });
-                fetch(API_URL + "&" + params.toString(), { mode: "no-cors" }).catch(() => {});
-
                 const name = user.displayName || user.email.split("@")[0];
                 // Remove any admin-created manual_ profile for this email (fire-and-forget)
                 cleanupManualProfile(user.email).catch(() => {});
@@ -1410,21 +1397,9 @@
                     console.error('Failed to save login history:', err);
                 }
             }
-            // Failed attempts are not written to Firebase: loginHistory rules need an
-            // authenticated owner, which a failed sign-in never has. The Sheet call
-            // below still records them.
-
-            // Also log to Google Sheet LoginHistory tab
-            try {
-                fetch(API_URL + '&action=logLogin&email=' + encodeURIComponent(safeUsername) +
-                    '&name=' + encodeURIComponent(safeDisplayName) +
-                    '&success=' + success + '&timestamp=' + timestamp, {
-                    method: 'POST',
-                    mode: 'no-cors'
-                });
-            } catch (e) {
-                console.log('Sheet login log may have failed');
-            }
+            // Failed attempts are not logged: loginHistory rules need an authenticated
+            // owner, which a failed sign-in never has. (The Google Sheet copy that used to
+            // record them was retired in Dec 2026, along with its Apps Script.)
         }
 
         // Focus username field on load

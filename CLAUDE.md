@@ -49,13 +49,12 @@ These were fixed in the July 2026 security pass. Preserve them:
 3. **`emr-clinical/packets/{uid}`** (Clinical Packet storage) is owner-only read/write.
    The Sim EMR `emr` node was retired Nov 2026: never re-add it, and never prefix-match
    `emr` when editing rules.
-4. **Apps Script token** (`?token=...` in index/app/admin) is a shared secret
-   visible in source — see `HANDOFF-appsscript-security.md` in the PARENT `BendBSN/`
-   folder (kept out of the deployed repo on purpose). Since Dec 2026 the login page no
-   longer calls `getUsers` (it leaked the roster); the handoff lists the doGet routes
-   Christian should delete from the live script. Never paste a local `.gs` over the
-   live script (it is hardened and has drifted). If you rotate the token, update
-   every client call site (grep for `token=`).
+4. **Apps Script and the Users Google Sheet are retired** (Dec 11, 2026). The Sheet was
+   deleted, which took its bound Apps Script (and the old `?token=` endpoint) with it.
+   The site no longer calls Apps Script anywhere, and `script.google.com` is out of
+   every CSP except `app/` (remove it there next time that page is edited). Firebase
+   (`userProfiles`, `loginHistory`) is the only user store. Never re-add a Sheet or
+   Apps Script copy of user or sign-in data.
 7. **Email goes only to the account's own auth address** (Dec 2026). Welcome emails are
    sent server-side by Resend from `functions/index.js`, to the Firebase Auth email,
    for accounts under 7 days old, once per account (server-only `welcomeEmailLog`).
