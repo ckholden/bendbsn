@@ -1111,7 +1111,11 @@
             const family = document.getElementById('rFamilyNotes').value.trim();
             const watchFor = document.getElementById('rWatchFor').value.trim();
 
-            const now = new Date().toLocaleString();
+            const nowDate = new Date();
+            const now = nowDate.toLocaleString();
+            // The stamp text follows the browser locale, so keep the real time
+            // too: the Word export looks it up here instead of re-parsing it.
+            _sbarStampTimes[now] = nowDate.getTime();
             let lines = [];
             lines.push('=== SBAR HANDOFF REPORT ===');
             lines.push('Generated: ' + now);
@@ -1226,51 +1230,170 @@
             if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
             Promise.all([
                 loadScriptOnce('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js'),
-                loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js')
+                loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js'),
+                loadScriptOnce('/shared/export-kit.js')
             ]).then(function () { return doExportSbarDocx(text); })
               .catch(function (e) { showToast('Export failed: ' + (e && e.message ? e.message : e), 'error'); })
               .then(function () { if (btn) { btn.disabled = false; btn.textContent = 'Export to Word'; } });
         }
 
-        // "Label: value" lines that buildSbarText() emits — bold label in Word.
+        // "Label: value" lines that buildSbarText() emits — bold run-in label in Word.
         const SBAR_DOCX_LABELS = new Set(['Patient','Admitting Diagnosis','Reason for Handoff','Code Status',
             'Admitted','PMH','Allergies','Current Medications','Significant Labs/Imaging','Vitals','Overall Status',
             'Primary Concern','Active Problems','IV Access','Drips/Infusions','Anticipated Orders/Interventions',
             'Pending Results to Follow Up','Tasks for Oncoming Nurse','Safety Concerns','Family/Communication','Watch For']);
+        const SBAR_DOCX_LETTERS = { SITUATION: 'S', BACKGROUND: 'B', ASSESSMENT: 'A', RECOMMENDATION: 'R' };
+
+        // "Generated:" stamp text -> the time it was made (this session's builds)
+        const _sbarStampTimes = Object.create(null);
+
+        // The time behind a "Generated:" stamp, or null to print the stamp as saved.
+        // Never lets Date.parse guess the day/month order: a stamp built in this
+        // session is looked up, a saved one is read only if it is unambiguous
+        // en-US ("12/11/2026, 4:26:00 PM", AM/PM required) or ISO.
+        function sbarStampToDate(stamp) {
+            const s = String(stamp || '').trim();
+            if (_sbarStampTimes[s] != null) return new Date(_sbarStampTimes[s]);
+            let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?[\s  ]*([AaPp])\.?[Mm]\.?$/);
+            if (m) {
+                const mo = +m[1], d = +m[2], y = +m[3];
+                let h = +m[4];
+                const mi = +m[5], se = +(m[6] || 0), pm = /p/i.test(m[7]);
+                if (h < 1 || h > 12 || mi > 59 || se > 59) return null;
+                h = (h % 12) + (pm ? 12 : 0);
+                const dt = new Date(y, mo - 1, d, h, mi, se);
+                return dt.getMonth() === mo - 1 && dt.getDate() === d ? dt : null;
+            }
+            m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+            if (m) {
+                const dt = new Date(s);
+                return isNaN(dt.getTime()) ? null : dt;
+            }
+            return null;
+        }
+
+        // Role of the signed-in user, as RN Notes prints it ("Student Nurse (Year 2)")
+        function sbarRoleLabel() {
+            try {
+                const r = JSON.parse(localStorage.getItem('bendbsn_role_v2') || '{}') || {};
+                let y = String(r.year || '').trim();
+                if (/^\d+$/.test(y)) y = 'Year ' + y; // older caches hold '2'
+                return (r.label || '') + (r.label && y ? ' (' + y + ')' : '');
+            } catch (e) { return ''; }
+        }
+
+        // House-style Word export (spec step 8a): it still parses the report text
+        // that buildSbarText() makes (or a legacy saved text), and only restyles it.
         function doExportSbarDocx(text) {
-            const BLUE = '1f4e79';
-            const paragraphs = [];
-            let inHeader = true;  // "Generated:" / "Clinician:" lines before the first section
-            let inBlock = false;  // lines under a multi-line label ("Current Medications:") get indented
+            const K = BsnExport.docx.kit(docx);
+            const pad2 = n => String(n).padStart(2, '0');
+            const TITLE = 'SBAR Handoff Report';
+
+            // ── parse the text into header facts + sections ──
+            let generated = '', clinician = '';
+            const sections = [];   // {letter, title, items: [{label, value, block: [lines]} | {text}]}
+            let cur = null, inHeader = true, lastLabel = null;
+            const pre = [];        // stray lines before the first section
             text.split('\n').forEach(line => {
                 let m;
-                if (!line.trim() || line.trim() === '=== END OF REPORT ===') return;
-                if ((m = line.match(/^=== (.+) ===$/))) {
-                    paragraphs.push(new docx.Paragraph({ children: [new docx.TextRun({ text: m[1], bold: true, size: 32, color: BLUE })], alignment: docx.AlignmentType.CENTER, spacing: { after: 100 } }));
-                } else if (inHeader && /^(Generated|Clinician): /.test(line)) {
-                    paragraphs.push(new docx.Paragraph({ children: [new docx.TextRun({ text: line, size: 20, color: '6b7280' })], alignment: docx.AlignmentType.CENTER, spacing: { after: 40 } }));
-                } else if ((m = line.match(/^--- (.+) ---$/))) {
-                    inHeader = false; inBlock = false;
-                    paragraphs.push(new docx.Paragraph({ children: [new docx.TextRun({ text: m[1], bold: true, size: 24, color: BLUE })], spacing: { before: 240, after: 80 }, border: { bottom: { color: 'd1dce8', size: 6, space: 1, style: docx.BorderStyle.SINGLE } } }));
-                } else if ((m = line.match(/^([^:]{1,40}):\s?(.*)$/)) && SBAR_DOCX_LABELS.has(m[1])) {
-                    inBlock = !m[2];
-                    const runs = [new docx.TextRun({ text: m[1] + ':' + (m[2] ? ' ' : ''), bold: true, size: 22 })];
-                    if (m[2]) runs.push(new docx.TextRun({ text: m[2], size: 22 }));
-                    paragraphs.push(new docx.Paragraph({ children: runs, spacing: { after: 60 } }));
-                } else {
-                    const opts = { children: [new docx.TextRun({ text: line, size: 22 })], spacing: { after: 60 } };
-                    if (inBlock) opts.indent = { left: 360 };
-                    paragraphs.push(new docx.Paragraph(opts));
+                const t = line.trim();
+                if (!t || t === '=== END OF REPORT ===') { lastLabel = null; return; }
+                if (/^=== .+ ===$/.test(t)) return;
+                if (inHeader && (m = line.match(/^Generated: (.*)$/))) { generated = m[1].trim(); return; }
+                if (inHeader && (m = line.match(/^Clinician: (.*)$/))) { clinician = m[1].trim(); return; }
+                if ((m = t.match(/^--- (.+) ---$/))) {
+                    inHeader = false; lastLabel = null;
+                    const key = m[1].trim().toUpperCase();
+                    const title = m[1].trim().toLowerCase().replace(/(^|[\s/])(\S)/g, (a, b, c) => b + c.toUpperCase());
+                    cur = { letter: SBAR_DOCX_LETTERS[key] || '', title: title, items: [] };
+                    sections.push(cur);
+                    return;
                 }
+                const into = cur ? cur.items : pre;
+                if ((m = line.match(/^([^:]{1,40}):\s?(.*)$/)) && SBAR_DOCX_LABELS.has(m[1])) {
+                    // Admitted comes from a date input (YYYY-MM-DD): print MM/DD/YYYY
+                    const item = { label: m[1], value: m[1] === 'Admitted' ? BsnExport.fmtDate(m[2]) : m[2], block: [] };
+                    into.push(item);
+                    lastLabel = m[2] ? null : item; // a bare "Label:" owns the lines under it
+                    return;
+                }
+                if (lastLabel) lastLabel.block.push(line);
+                else into.push({ text: line });
             });
-            const doc = new docx.Document({
-                sections: [{ properties: {}, children: paragraphs }]
+
+            // ── the facts for the grid, header and footer ──
+            const fromForm = sbarOutputFromForm;
+            const patient = fromForm ? document.getElementById('sPatientName').value.trim() : '';
+            let when = generated ? sbarStampToDate(generated) : new Date();
+            const dateStr = when ? BsnExport.fmtDate(when) : '';
+            const timeStr = when ? pad2(when.getHours()) + pad2(when.getMinutes()) : '';
+            const whenStr = when ? dateStr + ' ' + timeStr : generated; // unparseable legacy stamp prints as saved
+            // The login email never prints: "Name (email)" keeps only the name
+            let name = clinician.replace(/\s*\([^()]*@[^()]*\)\s*$/, '').replace(/\s*\(\s*\)\s*$/, '').trim();
+            if (!name && !clinician) name = displayName && displayName !== 'User' ? displayName : '';
+            const role = name && name === displayName ? sbarRoleLabel() : '';
+            const documentedBy = [name, role].filter(Boolean).join(', ');
+
+            // An empty patient gives no "Patient: Patient" (buildSbarText's placeholder)
+            sections.forEach(s => s.items.forEach(it => {
+                if (it.label === 'Patient' && fromForm && !patient && /^Patient\b/.test(it.value)) {
+                    it.value = it.value.replace(/^Patient(,\s*)?\s*/, '');
+                    if (!it.value) it.drop = true;
+                }
+            }));
+
+            // ── document ──
+            const children = [K.masthead('Handoff Communication')].concat(K.title(TITLE));
+            const grid = [];
+            if (patient) grid.push({ label: 'Patient', value: patient, span: 1, bold: true });
+            grid.push({ label: 'Date / Time', value: whenStr, span: 1 });
+            grid.push({ label: 'Documented by', value: documentedBy, span: 4 - grid.length });
+            children.push.apply(children, K.frame([{ grid: grid }]));
+
+            const BODY = 85, BLOCK = 85 + 280;
+            function labelPara(it) {
+                const runs = [K.run(it.label + ':' + (it.value ? ' ' : ''), { bold: true })];
+                if (it.value) runs.push(K.run(it.value));
+                return new docx.Paragraph({ indent: { left: BODY }, spacing: { after: it.block.length ? 60 : 80 },
+                    keepNext: it.block.length > 0, children: runs });
+            }
+            function itemParas(items) {
+                const out = [];
+                items.forEach(it => {
+                    if (it.drop) return;
+                    if (it.text != null) {
+                        out.push(new docx.Paragraph({ indent: { left: BODY }, spacing: { after: 80 }, children: [K.run(it.text)] }));
+                        return;
+                    }
+                    out.push(labelPara(it));
+                    it.block.forEach((ln, i) => {
+                        out.push(new docx.Paragraph({ indent: { left: BLOCK }, spacing: { after: i === it.block.length - 1 ? 80 : 60 },
+                            children: [K.run(ln.replace(/^\s+/, ''))] }));
+                    });
+                });
+                return out;
+            }
+            if (pre.length) children.push.apply(children, itemParas(pre));
+            sections.forEach(s => {
+                const paras = itemParas(s.items);
+                if (!paras.length) return; // an empty section prints no band
+                children.push(K.band(s.letter, s.title));
+                children.push.apply(children, paras);
+            });
+
+            const doc = K.document({
+                creator: name || 'BendBSN', title: TITLE, description: 'SBAR',
+                headerLeft: BsnExport.dotJoin([patient, TITLE, whenStr]),
+                headerRight: name,
+                footerLeft: BsnExport.dotJoin([patient, TITLE, dateStr || generated]),
+                children: children
             });
             return docx.Packer.toBlob(doc).then(blob => {
-                const pName = document.getElementById('sPatientName').value.trim().replace(/\s+/g,'_') || 'SBAR';
-                const d = new Date(); // local date, not UTC (evening exports were dated tomorrow)
-                const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                saveAs(blob, 'SBAR_' + pName + '_' + ymd + '.docx');
+                const d = when || new Date(); // local date, not UTC (evening exports were dated tomorrow)
+                const ymd = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+                const pPart = patient.split(/\s+/).map(BsnExport.fileSafe).filter(Boolean).join('_');
+                saveAs(blob, pPart ? 'SBAR_' + pPart + '_' + ymd + '.docx'
+                    : 'SBAR_' + ymd + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.docx');
                 showToast('Word document exported.', 'success');
             });
         }

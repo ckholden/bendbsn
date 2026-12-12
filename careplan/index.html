@@ -967,7 +967,8 @@
             if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
             Promise.all([
                 loadScriptOnce('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js'),
-                loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js')
+                loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js'),
+                loadScriptOnce('/shared/export-kit.js')
             ]).then(function () { return doExportCpDocx(data); })
               .catch(function (e) { showToast('Export failed: ' + (e && e.message ? e.message : e), 'error'); })
               .then(function () { if (btn) { btn.disabled = false; btn.textContent = 'Export to Word'; } });
@@ -979,36 +980,95 @@
             return String(text).split(/\r?\n/).map((t, k) =>
                 new docx.TextRun(Object.assign({}, opts, { text: t }, k ? { break: 1 } : {})));
         }
+        function cpPara(text, opts, keepNext) {
+            return new docx.Paragraph({ spacing: { after: 0 }, keepNext: !!keepNext, children: cpRuns(text == null ? '' : text, opts || {}) });
+        }
+        // Running-header piece: a long diagnosis or name would wrap the one-line header
+        function cpClip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; }
+
+        // Per-diagnosis kv block (house style, "Clinical Chart"): one framed table
+        // on a 4-column grid. Row 1 is NANDA code | Domain (4 cells); every other
+        // row is label | value spanning 3. The shared kit's frame() only has
+        // 2-cell kv rows, so this one lives here.
+        // keepNext: every row keeps with the next block (the interventions table),
+        // so a band and its kv rows do not end a page on their own.
+        function cpKvTable(rows, keepNext) {
+            const H = BsnExport.THEME.hex, W = [1810, 3410, 1810, 3410];
+            const bd = (size, color) => ({ style: docx.BorderStyle.SINGLE, size: size, color: color });
+            const M = { top: 50, bottom: 60, left: 75, right: 75 };
+            const label = (t, w) => new docx.TableCell({ width: { size: w, type: docx.WidthType.DXA }, margins: M,
+                children: [new docx.Paragraph({ spacing: { after: 0 }, keepNext: !!keepNext, children: [new docx.TextRun({ text: t, bold: true, size: 17 })] })] });
+            const value = (paras, w, span) => new docx.TableCell({ width: { size: w, type: docx.WidthType.DXA }, margins: M,
+                columnSpan: span || 1, children: paras });
+            const trs = rows.map(r => new docx.TableRow({ cantSplit: true, children: r.pair
+                ? [label(r.pair[0][0], W[0]), value([cpPara(r.pair[0][1], null, keepNext)], W[1]), label(r.pair[1][0], W[2]), value([cpPara(r.pair[1][1], null, keepNext)], W[3])]
+                : [label(r.kv, W[0]), value([cpPara(r.value, null, keepNext)], W[1] + W[2] + W[3], 3)] }));
+            return new docx.Table({
+                width: { size: 10440, type: docx.WidthType.DXA }, layout: docx.TableLayoutType.FIXED, columnWidths: W,
+                borders: { top: bd(6, H.INK), bottom: bd(6, H.INK), left: bd(6, H.INK), right: bd(6, H.INK),
+                    insideHorizontal: bd(4, H.RULE), insideVertical: bd(4, H.RULE) },
+                rows: trs
+            });
+        }
 
         function doExportCpDocx(data) {
             try {
-                const children = [];
-                children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'NURSING CARE PLAN',bold:true,size:32})], spacing:{after:200} }));
-                children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Generated: ' + new Date().toLocaleString(),size:18})], spacing:{after:100} }));
-                if (data.scenario) children.push(new docx.Paragraph({ children: cpRuns('Scenario: ' + data.scenario, {size:20,italics:true}), spacing:{after:300} }));
+                const X = window.BsnExport;
+                const K = X.docx.kit(docx);
+                const now = new Date();
+                const p2 = n => String(n).padStart(2, '0');
+                const hhmm = p2(now.getHours()) + p2(now.getMinutes());
+                const dateStr = X.fmtDate(now);
+                const student = (localStorage.getItem('bendbsn_displayName') || '').trim();
+                const n = data.diagnoses.length;
+                const sub = n + (n === 1 ? ' diagnosis' : ' diagnoses');
+                const ch = [];
+
+                // Header: masthead, title, Student | Date grid, Scenario kv
+                ch.push(K.masthead('Care Planning'));
+                K.title('Nursing Care Plan', sub).forEach(p => ch.push(p));
+                const head = [{ grid: [
+                    { label: 'Student', value: student, span: 2, bold: true },
+                    { label: 'Date', value: dateStr + ' ' + hhmm, span: 2 }
+                ] }];
+                if (data.scenario) head.push({ kv: 'Scenario', paragraphs: [cpPara(data.scenario)] });
+                K.frame(head).forEach(t => ch.push(t));
 
                 data.diagnoses.forEach((dx, i) => {
-                    children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Priority ' + (i+1) + ': ' + dx.label,bold:true,size:24})], spacing:{after:120}, border:{bottom:{color:'0f7490',size:8,style:'single'}} }));
-                    children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'NANDA Code: ' + dx.code + ' | Domain: ' + dx.domain,size:18,color:'6b7280'})], spacing:{after:80} }));
-                    children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Nursing Diagnosis: ',bold:true,size:20}),new docx.TextRun({text:dx.label + (dx.rt?' related to '+dx.rt:'') + (dx.aeb?' as evidenced by '+dx.aeb:''),size:20})], spacing:{after:80} }));
-                    if (dx.stGoal) children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Short-Term Goal: ',bold:true,size:20}),new docx.TextRun({text:dx.stGoal,size:20})], spacing:{after:60} }));
-                    if (dx.ltGoal) children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Long-Term Goal: ',bold:true,size:20}),new docx.TextRun({text:dx.ltGoal,size:20})], spacing:{after:80} }));
+                    ch.push(K.band(String(i + 1), dx.label || '', ''));
+                    const kv = [{ pair: [['NANDA code', dx.code || ''], ['Domain', dx.domain || '']] },
+                        { kv: 'Nursing diagnosis', value: dx.label + (dx.rt ? ' related to ' + dx.rt : '') + (dx.aeb ? ' as evidenced by ' + dx.aeb : '') }];
+                    if (dx.stGoal) kv.push({ kv: 'Short-term goal', value: dx.stGoal });
+                    if (dx.ltGoal) kv.push({ kv: 'Long-term goal', value: dx.ltGoal });
                     // Keep rationale-only rows and number what is actually printed
                     const ivs = (dx.interventions || []).filter(iv => iv && (String(iv.text || '').trim() || String(iv.rationale || '').trim()));
+                    ch.push(cpKvTable(kv, ivs.length > 0));
                     if (ivs.length) {
-                        children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Nursing Interventions & Rationale:',bold:true,size:20})], spacing:{before:80,after:60} }));
-                        ivs.forEach((iv, j) => {
-                            children.push(new docx.Paragraph({ children: cpRuns((j+1)+'. '+(iv.text || '(no intervention entered)')+(iv.rationale?' — Rationale: '+iv.rationale:''), {size:19}), indent:{left:360}, spacing:{after:60} }));
-                        });
+                        ch.push(new docx.Paragraph({ spacing: { after: 80 }, keepNext: true, children: [] }));
+                        ch.push(K.table([{ title: '#', w: 460 }, { title: 'Intervention' }, { title: 'Rationale' }],
+                            ivs.map((iv, j) => [String(j + 1),
+                                { paragraphs: [cpPara(iv.text || '', { size: 18 })] },
+                                { paragraphs: [cpPara(iv.rationale || '', { size: 18, italics: true })] }])));
                     }
-                    if (dx.evaluation) children.push(new docx.Paragraph({ children:[new docx.TextRun({text:'Evaluation: ',bold:true,size:20})].concat(cpRuns(dx.evaluation, {size:20})), spacing:{after:200} }));
+                    if (dx.evaluation) {
+                        ch.push(K.spacer(80));
+                        K.frame([{ kv: 'Evaluation', paragraphs: [cpPara(dx.evaluation)] }]).forEach(t => ch.push(t));
+                    }
                 });
 
-                const doc = new docx.Document({ sections:[{properties:{},children}] });
+                const first = data.diagnoses[0] || {};
+                const doc = K.document({
+                    creator: student || 'BendBSN', title: 'Nursing Care Plan', description: sub,
+                    headerLeft: X.dotJoin(['Nursing Care Plan', first.label ? 'Priority 1: ' + cpClip(first.label, 50) : '']),
+                    headerRight: cpClip(student, 40),
+                    footerLeft: X.dotJoin(['Nursing Care Plan', student, dateStr]),
+                    children: ch
+                });
                 return docx.Packer.toBlob(doc).then(blob => {
-                    const d = new Date(); // local date, not UTC (evening exports were dated tomorrow)
-                    const ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                    saveAs(blob, 'CarePlan_' + ymd + '.docx');
+                    // local date, not UTC (evening exports were dated tomorrow)
+                    const ymd = now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
+                    const dxPart = X.fileSafe(first.label || '').slice(0, 30).replace(/-+$/, '');
+                    saveAs(blob, 'CarePlan_' + (dxPart ? dxPart + '_' : '') + ymd + '_' + hhmm + '.docx');
                     showToast('Word document exported.', 'success');
                 });
             } catch(e) { showToast('Export failed: ' + e.message, 'error'); }

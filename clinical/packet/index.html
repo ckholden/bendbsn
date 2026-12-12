@@ -2753,7 +2753,9 @@
             if (hasUnsentEdits()) { clearTimeout(saveTimer); commitSave(); }
             loadJsPdf().then(function () {
                 if (!window.CAP_PDF) throw new Error('CAP_PDF module not loaded');
-                window.CAP_PDF.generate(packet);
+                // generate() returns a promise: it waits for the PDF font (4 s cap)
+                return window.CAP_PDF.generate(packet);
+            }).then(function () {
                 showToast('PDF generated.', 'success');
             }).catch(function (err) {
                 console.error('[CAP] PDF export failed:', err);

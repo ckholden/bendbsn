@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://en.wikipedia.org https://eutils.ncbi.nlm.nih.gov https://api.crossref.org wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://en.wikipedia.org https://eutils.ncbi.nlm.nih.gov https://api.crossref.org wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <script>
         // Auth check - must be logged in
@@ -442,6 +442,17 @@
             text-indent: 0;
         }
 
+        /* APA 7 heading levels, lists and block quotes (same parse as the Word export) */
+        .preview-body .apa-h1 { text-align: center; font-weight: bold; text-indent: 0; }
+        .preview-body .apa-h2 { font-weight: bold; text-indent: 0; }
+        .preview-body .apa-h3 { font-weight: bold; font-style: italic; text-indent: 0; }
+        .preview-body .apa-runin { font-weight: bold; }
+        .preview-body .apa-runin.apa-l5 { font-style: italic; }
+        .preview-body .apa-li { text-indent: 0; padding-left: 0.5in; position: relative; }
+        .preview-body .apa-li-mark { position: absolute; left: 0.25in; }
+        .preview-body .apa-quote { text-indent: 0; padding-left: 0.5in; }
+        .preview-body .apa-quote + .apa-quote { text-indent: 0.5in; }
+
         .preview-references {
             padding-top: 24pt;
         }
@@ -449,6 +460,7 @@
         .preview-references h2 {
             text-align: center;
             font-weight: bold;
+            font-size: 1em; /* APA 7: the References label is 12 pt like the text */
             margin-bottom: 24pt;
         }
 
@@ -657,6 +669,7 @@ Your content will be exported with:
 - 0.5-inch first-line indent for each paragraph
 - Page numbers on every page"></textarea>
                         <div class="helper-text helper-text-row"><span>Separate paragraphs with a blank line. Indentation will be added automatically.</span><span class="word-count" id="bodyWordCount">0 words</span></div>
+                        <div class="helper-text">Optional: start a line with # for a Level 1 heading (## to ##### for Levels 2 to 5), with "- " or "1. " for list items, or with "&gt; " for a block quote.</div>
                     </div>
                 </div>
             </div>
@@ -792,11 +805,11 @@ Your content will be exported with:
                         </div>
                         <div class="form-group full-width">
                             <label>Page/Article Title</label>
-                            <input class="clx-field-lg" type="text" id="websiteTitle" placeholder="Title of the webpage or article">
+                            <input class="clx-field-lg" type="text" id="websiteTitle" placeholder="Title of the webpage or article (italicized)">
                         </div>
                         <div class="form-group full-width">
                             <label>Website Name</label>
-                            <input class="clx-field-lg" type="text" id="websiteName" placeholder="Website Name (italicized)">
+                            <input class="clx-field-lg" type="text" id="websiteName" placeholder="Website Name">
                         </div>
                         <div class="form-group full-width">
                             <label>URL</label>
@@ -900,9 +913,7 @@ Your content will be exported with:
 </main><!-- /clx-main -->
 </div><!-- /clx-shell -->
 
-    <!-- Load docx library for Word export -->
-    <script src="https://unpkg.com/docx@8.2.2/build/index.umd.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <!-- docx 8.5.0 (jsDelivr) and FileSaver load on demand: see loadExportLibs() -->
 
     <script>
         // Firebase Configuration
@@ -1099,7 +1110,7 @@ Your content will be exported with:
                 const journal = document.getElementById('journalName').value.trim();
                 const volume = document.getElementById('journalVolume').value.trim();
                 const pages = document.getElementById('journalPages').value.trim();
-                const doi = document.getElementById('journalDoi').value.trim();
+                const doi = normalizeDoi(document.getElementById('journalDoi').value);
 
                 if (!authors || !year || !title || !journal) {
                     showToast('Please fill in required fields: Authors, Year, Title, Journal', 'warning');
@@ -1129,7 +1140,7 @@ Your content will be exported with:
                 const title = document.getElementById('bookTitle').value.trim();
                 const edition = document.getElementById('bookEdition').value.trim();
                 const publisher = document.getElementById('bookPublisher').value.trim();
-                const doi = document.getElementById('bookDoi').value.trim();
+                const doi = normalizeDoi(document.getElementById('bookDoi').value);
 
                 if (!authors || !year || !title || !publisher) {
                     showToast('Please fill in required fields: Authors, Year, Title, Publisher', 'warning');
@@ -1159,8 +1170,10 @@ Your content will be exported with:
                 }
 
                 sortKey = authors.split(',')[0].toLowerCase();
-                refText = `${escapeHtml(authors)} (${escapeHtml(date || 'n.d.')}). ${escapeHtml(title)}`;
-                if (siteName && siteName !== authors) refText += `. <i>${escapeHtml(siteName)}</i>`;
+                // APA 7: the page title is italic; the site name is plain (and left out
+                // when it is the same as the author)
+                refText = `${escapeHtml(authors)} (${escapeHtml(date || 'n.d.')}). <i>${escapeHtml(title)}</i>`;
+                if (siteName && siteName !== authors) refText += `. ${escapeHtml(siteName)}`;
                 refText += `. ${escapeHtml(url)}`;
 
                 ['websiteAuthors', 'websiteDate', 'websiteTitle', 'websiteName', 'websiteUrl'].forEach(id => {
@@ -1257,13 +1270,17 @@ Your content will be exported with:
             document.getElementById('previewInstructor').textContent = instructor;
             document.getElementById('previewDate').textContent = date;
 
-            // Format body - split into paragraphs; APA 7 repeats the title (bold, centered)
-            // at the top of the first body page (replacing a typed-in copy, as the export does)
-            let paragraphs = body.split(/\n\s*\n/).filter(p => p.trim());
-            if (isSameTitle(paragraphs[0], title)) paragraphs = paragraphs.slice(1);
-            document.getElementById('previewBody').innerHTML = `<p class="preview-body-title">${escapeHtml(title)}</p>` + paragraphs.map(p =>
-                `<p>${escapeHtml(p.trim())}</p>`
-            ).join('');
+            // Body: the same parseBody() as the Word export. APA 7 repeats the title (bold,
+            // centered) at the top of the first body page, replacing a typed-in copy.
+            const blocks = parseBody(body, title);
+            document.getElementById('previewBody').innerHTML = `<p class="preview-body-title">${escapeHtml(title)}</p>` + blocks.map(b => {
+                if (b.type === 'h') return `<p class="apa-h${b.level}">${escapeHtml(b.text)}</p>`;
+                if (b.type === 'runin') return `<p><span class="apa-runin apa-l${b.level}">${escapeHtml(b.heading)}</span>${b.text ? ' ' + escapeHtml(b.text) : ''}</p>`;
+                if (b.type === 'quote') return `<p class="apa-quote">${escapeHtml(b.text)}</p>`;
+                if (b.type === 'list') return b.items.map((it, i) =>
+                    `<p class="apa-li"><span class="apa-li-mark">${b.ordered ? (i + 1) + '.' : '&bull;'}</span>${escapeHtml(it)}</p>`).join('');
+                return `<p>${escapeHtml(b.text)}</p>`;
+            }).join('');
 
             // Format references
             const refsDiv = document.getElementById('previewReferences');
@@ -1272,9 +1289,102 @@ Your content will be exported with:
             } else {
                 const sortedRefs = [...references].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
                 refsDiv.innerHTML = '<h2>References</h2>' + sortedRefs.map(ref =>
-                    `<p class="preview-ref-entry">${ref.text}</p>`
+                    `<p class="preview-ref-entry">${normalizeDoisIn(ref.text)}</p>`
                 ).join('');
             }
+        }
+
+        // Paper body -> blocks, shared by the preview and the Word export.
+        // Paragraphs are separated by a blank line (single line breaks join with a space).
+        // Optional markers: '#' to '#####' + space = APA heading Levels 1-5; a block whose
+        // lines start with '- ', '* ' or '• ' (or '1. ' / '1) ') is a list; a block whose
+        // lines all start with '>' is a block quote. Anything else is a plain paragraph.
+        //   { type:'p', text } | { type:'h', level 1-3, text } | { type:'runin', level 4-5, heading, text }
+        //   { type:'list', ordered, items:[text] } | { type:'quote', text, cont }
+        // Split '#### Heading. Text on the same line' into [heading, text], or null.
+        // A period after an abbreviation ('Pt.', 'U.S.', 'Dr.', 'e.g.', a single
+        // initial) does not end the heading, and neither does one followed only by a
+        // word or two with no closing punctuation ('Assessment of Pt. Mobility').
+        const RUNIN_ABBR = /^(pt|pts|dr|drs|mr|mrs|ms|st|sr|jr|vs|etc|e\.g|i\.e|cf|al|approx|no|nos|fig|figs|vol|vols|ch|ed|eds|rev|inc|ltd|co|dept|min|max|hr|hrs|mg|mcg|ml|kg|lb|lbs|oz|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)$/i;
+        function splitRunIn(text) {
+            const re = /[.?!](?=\s+\S)/g;
+            let m;
+            while ((m = re.exec(text))) {
+                const head = text.slice(0, m.index + 1).trim();
+                const tail = text.slice(m.index + 1).trim();
+                if (m[0] === '.') {
+                    const word = (head.match(/(\S+)\.$/) || [])[1] || '';
+                    const bare = word.replace(/^[("'“‘]+/, '');
+                    if (/^[A-Za-z]$/.test(bare) || /\./.test(bare) || RUNIN_ABBR.test(bare)) continue;
+                }
+                if (tail.split(/\s+/).length <= 2 && !/[.?!:"'”’)]$/.test(tail)) continue;
+                return [head, tail];
+            }
+            return null;
+        }
+
+        function parseBody(raw, title) {
+            const joinLines = lines => lines.map(l => l.trim()).filter(Boolean).join(' ');
+            const BULLET = /^[-*•]\s+(.*)$/, NUM = /^\d{1,3}[.)]\s+(.*)$/, HEAD = /^(#{1,5})\s+(.+)$/;
+            const chunks = String(raw || '').replace(/\r\n?/g, '\n').split(/\n\s*\n/).map(c => c.trim()).filter(Boolean);
+            if (isSameTitle(chunks[0], title)) chunks.shift();
+            const isPlain = c => {
+                const ls = c.split('\n').map(l => l.trim()).filter(Boolean);
+                return !HEAD.test(ls[0]) && !BULLET.test(ls[0]) && !NUM.test(ls[0]) && !ls.every(l => /^>/.test(l));
+            };
+            const out = [];
+            for (let i = 0; i < chunks.length; i++) {
+                const lines = chunks[i].split('\n').map(l => l.trim()).filter(Boolean);
+                const hm = lines[0].match(HEAD);
+                if (hm) {
+                    const level = hm[1].length;
+                    let text = hm[2].replace(/\s+#+\s*$/, '').trim();
+                    let rest = joinLines(lines.slice(1));
+                    if (level >= 4) {
+                        // '#### Heading. Text on the same line' -> heading 'Heading.' + text
+                        const same = splitRunIn(text);
+                        if (same) { text = same[0]; rest = rest ? same[1] + ' ' + rest : same[1]; }
+                        // APA 7 Levels 4-5 are run-in: the heading ends in a period and the
+                        // paragraph text continues on the same line
+                        if (!rest && i + 1 < chunks.length && isPlain(chunks[i + 1])) { rest = joinLines(chunks[i + 1].split('\n')); i++; }
+                        out.push({ type: 'runin', level, heading: /[.?!]$/.test(text) ? text : text + '.', text: rest });
+                    } else {
+                        out.push({ type: 'h', level, text });
+                        if (rest) out.push({ type: 'p', text: rest });
+                    }
+                    continue;
+                }
+                if (lines.every(l => /^>/.test(l))) {
+                    const prev = out[out.length - 1];
+                    out.push({ type: 'quote', text: joinLines(lines.map(l => l.replace(/^>\s?/, ''))), cont: !!(prev && prev.type === 'quote') });
+                    continue;
+                }
+                const kind = BULLET.test(lines[0]) ? BULLET : NUM.test(lines[0]) ? NUM : null;
+                if (kind) {
+                    // A line without the marker continues the item above it
+                    const items = [];
+                    lines.forEach(l => {
+                        const m = l.match(kind);
+                        if (m) items.push(m[1].trim());
+                        else items[items.length - 1] += ' ' + l;
+                    });
+                    out.push({ type: 'list', ordered: kind === NUM, items });
+                    continue;
+                }
+                out.push({ type: 'p', text: joinLines(lines) });
+            }
+            return out;
+        }
+
+        // 'doi:10.x/y', 'http://dx.doi.org/10.x/y' -> 'https://doi.org/10.x/y' (APA 7)
+        function normalizeDoi(value) {
+            const v = String(value || '').trim();
+            const d = v ? parseDoi(v) : null;
+            return d ? 'https://doi.org/' + d : v;
+        }
+        // Same, inside a stored (HTML-escaped) reference string
+        function normalizeDoisIn(text) {
+            return String(text || '').replace(/(?:\bhttps?:\/\/(?:dx\.|www\.)?doi\.org\/|\bdoi:\s*)(10\.\d{4,9}\/[^\s<]+)/gi, 'https://doi.org/$1');
         }
 
         // Escape HTML
@@ -1753,8 +1863,91 @@ Your content will be exported with:
             document.getElementById('websiteUrl').value = url;
         }
 
-        // Export to Word Document
-        async function exportToWord() {
+        // ========== WORD EXPORT ==========
+        // docx 8.5.0 (jsDelivr) and FileSaver load on the first export only.
+        const _exportLibs = {};
+        function loadScriptOnce(src) {
+            if (!_exportLibs[src]) {
+                _exportLibs[src] = new Promise(function (resolve, reject) {
+                    const s = document.createElement('script');
+                    s.src = src;
+                    s.onload = resolve;
+                    s.onerror = function () {
+                        delete _exportLibs[src];
+                        s.remove();
+                        reject(new Error('Could not load the Word export library. Check your connection and try again.'));
+                    };
+                    document.head.appendChild(s);
+                });
+            }
+            return _exportLibs[src];
+        }
+        function loadExportLibs() {
+            return Promise.all([
+                loadScriptOnce('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js'),
+                loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js')
+            ]);
+        }
+
+        // File name from the paper title: accents transliterated (José -> Jose),
+        // other symbols dropped, cut at a word boundary, 60 characters at most.
+        function fileStem(title) {
+            const words = String(title || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+                .replace(/[^A-Za-z0-9\s-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+            let stem = '';
+            for (const w of words) {
+                const next = stem ? stem + '_' + w : w;
+                if (next.length > 60) break;
+                stem = next;
+            }
+            if (!stem && words.length) stem = words[0].slice(0, 60);
+            return stem || 'APA_Paper';
+        }
+
+        let _exporting = false;
+
+        // Export to Word Document. Blank title-page fields, an empty body or no
+        // references get a warning first; blanks are left out (no placeholders).
+        function exportToWord() {
+            if (_exporting) return;
+            const title = document.getElementById('paperTitle').value.trim();
+            if (!title) {
+                showToast('Please enter a paper title', 'warning');
+                return;
+            }
+            const missing = [
+                ['authorName', 'author name'], ['institution', 'institutional affiliation'],
+                ['courseName', 'course'], ['instructorName', 'instructor'], ['dueDate', 'due date']
+            ].filter(([id]) => !document.getElementById(id).value.trim()).map(([, label]) => label);
+            if (!parseBody(document.getElementById('bodyContent').value, title).length) missing.push('paper body');
+            if (!references.length) missing.push('references');
+            if (!missing.length) { runWordExport(); return; }
+            const list = missing.length === 1 ? missing[0]
+                : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1];
+            showConfirmModal('Some parts are blank',
+                'These are blank and will be left out of the Word file: ' + list + '. Export anyway?',
+                runWordExport, { confirmText: 'Export anyway', cancelText: 'Go back' });
+        }
+
+        async function runWordExport() {
+            if (_exporting) return;
+            _exporting = true;
+            try {
+                await loadExportLibs();
+                const { blob, fileName } = await buildApaDocx();
+                saveAs(blob, fileName);
+                showToast('Word document exported successfully!', 'success');
+            } catch (error) {
+                console.error('Export error:', error);
+                showToast('Error exporting document. ' + (error && error.message && /library/.test(error.message) ? error.message : 'Please try again.'), 'error');
+            } finally {
+                _exporting = false;
+            }
+        }
+
+        // Builds the .docx: { blob, fileName }. APA 7 student paper: Times New Roman 12,
+        // double-spaced, 1 in margins on US Letter, page number top right on every page.
+        async function buildApaDocx() {
             const title = document.getElementById('paperTitle').value.trim();
             const author = document.getElementById('authorName').value.trim();
             const institution = document.getElementById('institution').value.trim();
@@ -1762,330 +1955,141 @@ Your content will be exported with:
             const instructor = document.getElementById('instructorName').value.trim();
             const dateInput = document.getElementById('dueDate').value;
             const date = dateInput ? new Date(dateInput + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-            const bodyContent = document.getElementById('bodyContent').value.trim();
+            const blocks = parseBody(document.getElementById('bodyContent').value, title);
 
-            if (!title) {
-                showToast('Please enter a paper title', 'warning');
-                return;
-            }
+            const { Document, Packer, Paragraph, TextRun, AlignmentType, Header, PageNumber, HeadingLevel, LevelFormat } = docx;
+            const TNR = 'Times New Roman';
+            const INDENT = 720;           // 0.5 in
+            const DOUBLE = { line: 480, before: 0, after: 0 };
+            const headingRun = (extra) => Object.assign({ font: TNR, size: 24, color: '000000', bold: true }, extra);
+            const headingPara = (extra) => Object.assign({ spacing: DOUBLE, indent: { firstLine: 0 }, keepNext: true, keepLines: true }, extra);
 
-            try {
-                const { Document, Packer, Paragraph, TextRun, AlignmentType, Header, PageNumber, convertInchesToTwip } = docx;
+            // Each section gets its own Header object (docx gives each one a part)
+            const pageNumberHeader = () => new Header({
+                children: [new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { line: 240, before: 0, after: 0 },
+                    indent: { firstLine: 0 },
+                    children: [new TextRun({ children: [PageNumber.CURRENT] })],
+                })],
+            });
+            const centered = (text, bold) => new Paragraph({
+                alignment: AlignmentType.CENTER,
+                indent: { firstLine: 0 },
+                children: text ? [new TextRun({ text, bold: !!bold })] : [],
+            });
 
-                // APA 7 student papers: page number top-right on every page, title page
-                // included. A factory, not a shared instance — docx gives each Header
-                // object its own part/relationship, so don't reuse one across sections.
-                const pageNumberHeader = () => new Header({
-                    children: [
-                        new Paragraph({
-                            alignment: AlignmentType.RIGHT,
-                            children: [
-                                new TextRun({
-                                    font: 'Times New Roman',
-                                    size: 24,
-                                    children: [PageNumber.CURRENT],
-                                }),
-                            ],
-                        }),
-                    ],
-                });
+            // Title page: title 3 double-spaced lines below the top margin, a blank
+            // line, then the byline. Blank fields are left out.
+            const titlePageChildren = [
+                centered(''), centered(''), centered(''),
+                centered(title, true),
+                centered(''),
+                ...[author, institution, course, instructor, date].filter(Boolean).map(t => centered(t)),
+            ];
 
-                // Create title page content
-                const titlePageChildren = [
-                    // APA 7: title sits 3-4 double-spaced lines below the top margin
-                    ...Array(3).fill(null).map(() => new Paragraph({ spacing: { after: 0, line: 480 }, children: [new TextRun({ text: '', font: 'Times New Roman', size: 24 })] })),
-
-                    // Title (bold, centered)
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 }, // Double spacing = 480; no extra gap (APA 7)
-                        children: [
-                            new TextRun({
-                                text: title,
-                                bold: true,
-                                font: 'Times New Roman',
-                                size: 24, // 12pt
-                            }),
-                        ],
-                    }),
-
-                    // Blank line
-                    new Paragraph({ spacing: { after: 0, line: 480 }, children: [new TextRun({ text: '', font: 'Times New Roman', size: 24 })] }),
-
-                    // Author
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: author || 'Author Name',
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-
-                    // Institution
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: institution || 'Institution',
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-
-                    // Course
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: course || 'Course',
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-
-                    // Instructor
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: instructor || 'Instructor',
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-
-                    // Date
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: date || 'Date',
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-                ];
-
-                // Create body content paragraphs
-                const bodyTexts = bodyContent.split(/\n\s*\n/).filter(p => p.trim());
-                const bodyParagraphs = bodyTexts.map(paragraph =>
-                    new Paragraph({
-                        alignment: AlignmentType.LEFT,
-                        spacing: { after: 0, line: 480 }, // Double spacing
-                        indent: { firstLine: convertInchesToTwip(0.5) }, // 0.5 inch first line indent
-                        children: [
-                            new TextRun({
-                                text: paragraph.trim().replace(/\n/g, ' '),
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    })
-                );
-
-                // If no body content, add placeholder
-                if (bodyParagraphs.length === 0) {
-                    bodyParagraphs.push(
-                        new Paragraph({
-                            alignment: AlignmentType.LEFT,
-                            spacing: { after: 0, line: 480 },
-                            indent: { firstLine: convertInchesToTwip(0.5) },
-                            children: [
-                                new TextRun({
-                                    text: '[Your paper content here]',
-                                    font: 'Times New Roman',
-                                    size: 24,
-                                }),
-                            ],
-                        })
-                    );
-                }
-
-                // APA 7: repeat the paper title (bold, centered) atop the first body page.
-                // If the student already typed it as the first paragraph, replace that
-                // indented copy rather than printing the title twice.
-                if (isSameTitle(bodyTexts[0], title)) bodyParagraphs.shift();
-                bodyParagraphs.unshift(
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: title,
-                                bold: true,
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    })
-                );
-
-                // Create references content
-                const referencesChildren = [
-                    // "References" heading (centered, bold)
-                    new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        spacing: { after: 0, line: 480 },
-                        children: [
-                            new TextRun({
-                                text: 'References',
-                                bold: true,
-                                font: 'Times New Roman',
-                                size: 24,
-                            }),
-                        ],
-                    }),
-                ];
-
-                // Sort and add references with hanging indent
-                const sortedRefs = [...references].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-
-                if (sortedRefs.length === 0) {
-                    referencesChildren.push(
-                        new Paragraph({
-                            alignment: AlignmentType.LEFT,
-                            spacing: { after: 0, line: 480 },
-                            indent: { left: convertInchesToTwip(0.5), hanging: convertInchesToTwip(0.5) },
-                            children: [
-                                new TextRun({
-                                    text: '[Add your references here]',
-                                    font: 'Times New Roman',
-                                    size: 24,
-                                }),
-                            ],
-                        })
-                    );
+            // Body: title repeated (bold, centered), then the parsed blocks
+            const bodyParagraphs = [new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(title)] })];
+            let listInstance = 0;
+            blocks.forEach(b => {
+                if (b.type === 'h') {
+                    const level = [null, HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3][b.level];
+                    bodyParagraphs.push(new Paragraph({ heading: level, children: [new TextRun(b.text)] }));
+                } else if (b.type === 'runin') {
+                    // Levels 4-5: indented, bold (Level 5 bold italic) heading ending in a
+                    // period, with the paragraph text continuing on the same line
+                    const runs = [new TextRun({ text: b.heading, bold: true, italics: b.level === 5 })];
+                    if (b.text) runs.push(new TextRun(' ' + b.text));
+                    bodyParagraphs.push(new Paragraph({ children: runs }));
+                } else if (b.type === 'quote') {
+                    // Block quote: the whole block indented 0.5 in, no first-line indent;
+                    // a following paragraph of the same quote indents its first line
+                    bodyParagraphs.push(new Paragraph({
+                        indent: { left: INDENT, firstLine: b.cont ? INDENT : 0 },
+                        children: [new TextRun(b.text)],
+                    }));
+                } else if (b.type === 'list') {
+                    const instance = ++listInstance;
+                    b.items.forEach(item => bodyParagraphs.push(new Paragraph({
+                        numbering: { reference: b.ordered ? 'apa-num' : 'apa-bullet', level: 0, instance },
+                        indent: { left: INDENT, hanging: 360 },
+                        children: [new TextRun(item)],
+                    })));
                 } else {
-                    sortedRefs.forEach(ref => {
-                        // Parse the reference text to handle italics. ref.text is HTML-escaped,
-                        // so decode each segment AFTER the <i> split (TextRun escapes itself;
-                        // undecoded, "&" would reach Word as a literal "&amp;").
-                        const parts = [];
-                        const italicRegex = /<i>([^<]*)<\/i>/g;
-                        let lastIndex = 0;
-                        let match;
-
-                        while ((match = italicRegex.exec(ref.text)) !== null) {
-                            // Add text before italic
-                            if (match.index > lastIndex) {
-                                parts.push(new TextRun({
-                                    text: decodeEntities(ref.text.substring(lastIndex, match.index)),
-                                    font: 'Times New Roman',
-                                    size: 24,
-                                }));
-                            }
-                            // Add italic text
-                            parts.push(new TextRun({
-                                text: decodeEntities(match[1]),
-                                font: 'Times New Roman',
-                                size: 24,
-                                italics: true,
-                            }));
-                            lastIndex = match.index + match[0].length;
-                        }
-
-                        // Add remaining text
-                        if (lastIndex < ref.text.length) {
-                            parts.push(new TextRun({
-                                text: decodeEntities(ref.text.substring(lastIndex).replace(/<[^>]*>/g, '')),
-                                font: 'Times New Roman',
-                                size: 24,
-                            }));
-                        }
-
-                        if (parts.length === 0) {
-                            parts.push(new TextRun({
-                                text: ref.plainText,
-                                font: 'Times New Roman',
-                                size: 24,
-                            }));
-                        }
-
-                        referencesChildren.push(
-                            new Paragraph({
-                                alignment: AlignmentType.LEFT,
-                                spacing: { after: 0, line: 480 },
-                                indent: { left: convertInchesToTwip(0.5), hanging: convertInchesToTwip(0.5) },
-                                children: parts,
-                            })
-                        );
-                    });
+                    bodyParagraphs.push(new Paragraph({ children: [new TextRun(b.text)] }));
                 }
+            });
 
-                // Create the document
-                const doc = new Document({
-                    sections: [
-                        // Title page (numbered page 1)
-                        {
-                            properties: {
-                                page: {
-                                    margin: {
-                                        top: convertInchesToTwip(1),
-                                        right: convertInchesToTwip(1),
-                                        bottom: convertInchesToTwip(1),
-                                        left: convertInchesToTwip(1),
-                                    },
-                                },
-                            },
-                            headers: { default: pageNumberHeader() },
-                            children: titlePageChildren,
-                        },
-                        // Body pages with page numbers
-                        {
-                            properties: {
-                                page: {
-                                    margin: {
-                                        top: convertInchesToTwip(1),
-                                        right: convertInchesToTwip(1),
-                                        bottom: convertInchesToTwip(1),
-                                        left: convertInchesToTwip(1),
-                                    },
-                                },
-                            },
-                            headers: { default: pageNumberHeader() },
-                            children: bodyParagraphs,
-                        },
-                        // References page
-                        {
-                            properties: {
-                                page: {
-                                    margin: {
-                                        top: convertInchesToTwip(1),
-                                        right: convertInchesToTwip(1),
-                                        bottom: convertInchesToTwip(1),
-                                        left: convertInchesToTwip(1),
-                                    },
-                                },
-                            },
-                            headers: { default: pageNumberHeader() },
-                            children: referencesChildren,
-                        },
-                    ],
+            // References (only when there are any): label bold centered, entries
+            // alphabetical with a 0.5 in hanging indent
+            const sortedRefs = [...references].sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+            const referencesChildren = [];
+            if (sortedRefs.length) {
+                referencesChildren.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('References')] }));
+                sortedRefs.forEach(ref => {
+                    // ref.text is HTML-escaped with <i>…</i> only: decode each segment after
+                    // the split (TextRun escapes itself). DOIs print as black text.
+                    const text = normalizeDoisIn(ref.text);
+                    const parts = [];
+                    const italicRegex = /<i>([^<]*)<\/i>/g;
+                    let lastIndex = 0, match;
+                    while ((match = italicRegex.exec(text)) !== null) {
+                        if (match.index > lastIndex) parts.push(new TextRun(decodeEntities(text.substring(lastIndex, match.index))));
+                        parts.push(new TextRun({ text: decodeEntities(match[1]), italics: true }));
+                        lastIndex = match.index + match[0].length;
+                    }
+                    if (lastIndex < text.length) parts.push(new TextRun(decodeEntities(text.substring(lastIndex).replace(/<[^>]*>/g, ''))));
+                    if (!parts.length) parts.push(new TextRun(ref.plainText));
+                    referencesChildren.push(new Paragraph({
+                        alignment: AlignmentType.LEFT,
+                        indent: { left: INDENT, hanging: INDENT },
+                        children: parts,
+                    }));
                 });
-
-                // Generate and save
-                const blob = await Packer.toBlob(doc);
-                const fileName = title.replace(/[^a-zA-Z0-9\s]/g, '').replace(/\s+/g, '_') || 'APA_Paper';
-                saveAs(blob, `${fileName}.docx`);
-
-                showToast('Word document exported successfully!', 'success');
-
-            } catch (error) {
-                console.error('Export error:', error);
-                showToast('Error exporting document. Please try again.', 'error');
             }
+
+            const page = {
+                size: { width: 12240, height: 15840 },
+                margin: { top: 1440, right: 1440, bottom: 1440, left: 1440, header: 720, footer: 720 },
+            };
+            const section = (children) => ({ properties: { page }, headers: { default: pageNumberHeader() }, children });
+            const sections = [section(titlePageChildren), section(bodyParagraphs)];
+            if (referencesChildren.length) sections.push(section(referencesChildren));
+
+            const doc = new Document({
+                creator: author || 'BendBSN',
+                title: title,
+                styles: {
+                    default: {
+                        // docDefaults: what an unstyled (Normal) paragraph gets, also for
+                        // text the student adds in Word later
+                        document: {
+                            run: { font: { ascii: TNR, hAnsi: TNR, cs: TNR, eastAsia: TNR }, size: 24, color: '000000' },
+                            paragraph: { spacing: DOUBLE, indent: { firstLine: INDENT } },
+                        },
+                        // Replace the library's blue Calibri Light headings with APA 7 levels
+                        heading1: { run: headingRun(), paragraph: headingPara({ alignment: AlignmentType.CENTER }) },
+                        heading2: { run: headingRun(), paragraph: headingPara({ alignment: AlignmentType.LEFT }) },
+                        heading3: { run: headingRun({ italics: true }), paragraph: headingPara({ alignment: AlignmentType.LEFT }) },
+                        heading4: { run: headingRun(), paragraph: { spacing: DOUBLE, indent: { firstLine: INDENT } } },
+                        heading5: { run: headingRun({ italics: true }), paragraph: { spacing: DOUBLE, indent: { firstLine: INDENT } } },
+                        heading6: { run: headingRun({ italics: true }), paragraph: { spacing: DOUBLE, indent: { firstLine: INDENT } } },
+                        title: { run: headingRun(), paragraph: headingPara({ alignment: AlignmentType.CENTER }) },
+                    },
+                },
+                numbering: {
+                    config: [
+                        { reference: 'apa-bullet', levels: [{ level: 0, format: LevelFormat.BULLET, text: '•', alignment: AlignmentType.LEFT,
+                            style: { paragraph: { indent: { left: INDENT, hanging: 360 } } } }] },
+                        { reference: 'apa-num', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT,
+                            style: { paragraph: { indent: { left: INDENT, hanging: 360 } } } }] },
+                    ],
+                },
+                sections,
+            });
+
+            const blob = await Packer.toBlob(doc);
+            return { blob, fileName: fileStem(title) + '.docx' };
         }
 
         // Clear All

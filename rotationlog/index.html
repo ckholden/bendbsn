@@ -453,6 +453,7 @@
                     <div class="rl-title-tools">
                         <input type="text" id="rlSearch" class="rl-input clx-field-lg" placeholder="Search entries…" aria-label="Search entries" oninput="renderRlTable()">
                         <button class="rl-btn" onclick="exportRlCsv()">Export CSV</button>
+                        <button class="rl-btn" id="rlHoursPdfBtn" onclick="exportRlHoursPdf(this)">Export hours summary (PDF)</button>
                     </div>
                 </div>
                 <div class="rl-table-wrap">
@@ -999,9 +1000,292 @@
             const blob = new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8'});
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url; a.download = 'RotationLog_' + new Date().toISOString().split('T')[0] + '.csv';
+            a.href = url; a.download = 'RotationLog_' + localDateStr() + '.csv';
             a.click(); URL.revokeObjectURL(url);
             showToast('CSV exported.', 'success');
+        }
+
+        // ---- Clinical Hours Summary (PDF) ----
+        // House style from /shared/export-kit.js (masthead, field grid, bands,
+        // signature, running header + "Page X of Y" footer). The tables are drawn
+        // here: the kit's table has no second detail line in a row and no total row.
+        const RL_EXPORT_LIBS = {
+            jspdf: { url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', p: null },
+            kit: { url: '/shared/export-kit.js', p: null }
+        };
+        function rlLoadLib(name) {
+            const lib = RL_EXPORT_LIBS[name];
+            if (!lib.p) {
+                lib.p = new Promise((resolve, reject) => {
+                    const s = document.createElement('script');
+                    s.src = lib.url;
+                    s.onload = () => resolve();
+                    s.onerror = () => { lib.p = null; s.remove(); reject(new Error('Failed to load ' + name)); };
+                    document.head.appendChild(s);
+                });
+            }
+            return lib.p;
+        }
+        // Text the PDF fonts can't draw. Helvetica (fallback): the RN Notes mapping.
+        const RL_PDF_CHAR_MAP = {
+            '\u2265': '>=', '\u2264': '<=', '\u2260': '!=', '\u2212': '-', '\u2248': '~',
+            '\u2191': 'incr', '\u2193': 'decr', '\u2192': '->', '\u2190': '<-', '\u2194': '<->',
+            '\u21D2': '->', '\u2197': 'incr', '\u2198': 'decr',
+            '\u0394': 'delta ', '\u03B1': 'alpha', '\u03B2': 'beta', '\u03B3': 'gamma', '\u03BC': 'mc',
+            '\u2080': '0', '\u2081': '1', '\u2082': '2', '\u2083': '3', '\u2084': '4',
+            '\u2070': '0', '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7', '\u2078': '8', '\u2079': '9',
+            '\u207A': '+', '\u207B': '-',
+            '\u26A0': '!', '\u2713': 'OK', '\u2714': 'OK', '\u2717': 'X', '\u2718': 'X',
+            '\u2153': '1/3', '\u2154': '2/3', '\uFE0F': '', '\u200B': ''
+        };
+        const RL_PDF_MAP_RE = new RegExp('[' + Object.keys(RL_PDF_CHAR_MAP).join('') + ']', 'g');
+        const RL_PDF_UNSUPPORTED_RE = /[^\u0000-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/gu;
+        // Noto Sans subset (shared/fonts/pdf/): only what the subset lacks is mapped
+        const RL_PDF_NOTO_MAP = { '\u26A0': '!', '\u2713': 'OK', '\u2714': 'OK', '\u2717': 'X', '\u2718': 'X', '\uFE0F': '', '\u200B': '' };
+        const RL_PDF_NOTO_MAP_RE = /[\u26A0\u2713\u2714\u2717\u2718\uFE0F\u200B]/g;
+        const RL_PDF_NOTO_UNSUPPORTED_RE = /[^\u0000-\u017F\u0192\u02C6\u02C7\u02D8-\u02DD\u0391-\u03A1\u03A3-\u03C9\u2010-\u2027\u2030-\u203A\u2070\u2071\u2074-\u208E\u2090-\u209C\u20AC\u2116\u2122\u2150-\u215F\u2190-\u2194\u2197\u2198\u21D2\u2212\u2248\u2260\u2264\u2265]/gu;
+        function rlPdfSafe(s, noto) {
+            if (s == null) return '';
+            if (Array.isArray(s)) return s.map(x => rlPdfSafe(x, noto));
+            // a control character makes jsPDF drop the rest of the string
+            s = String(s).replace(/\t/g, ' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+            return noto
+                ? s.replace(RL_PDF_NOTO_MAP_RE, ch => RL_PDF_NOTO_MAP[ch]).replace(RL_PDF_NOTO_UNSUPPORTED_RE, '?')
+                : s.replace(RL_PDF_MAP_RE, ch => RL_PDF_CHAR_MAP[ch]).replace(RL_PDF_UNSUPPORTED_RE, '?');
+        }
+        function rlPdfSafeDoc(doc, noto) {
+            const text = doc.text.bind(doc);
+            doc.text = (t, ...rest) => text(rlPdfSafe(t, noto), ...rest);
+            const split = doc.splitTextToSize.bind(doc);
+            doc.splitTextToSize = (t, ...rest) => split(rlPdfSafe(t, noto), ...rest);
+            const width = doc.getTextWidth.bind(doc);
+            doc.getTextWidth = (t, ...rest) => width(rlPdfSafe(t, noto), ...rest);
+        }
+        // Noto Sans for the PDF, fetched once (cached by the service worker). If it
+        // can't load in 4 s the export goes ahead in Helvetica with the mapping above.
+        const RL_PDF_FONT_FILES = [['normal', 'Regular'], ['bold', 'Bold'], ['italic', 'Italic'], ['bolditalic', 'BoldItalic']];
+        let rlPdfFontData = null, rlPdfFontLoading = null;
+        function rlLoadPdfFont() {
+            if (rlPdfFontData) return Promise.resolve(rlPdfFontData);
+            if (!rlPdfFontLoading) {
+                const toB64 = buf => {
+                    const b = new Uint8Array(buf); let out = '';
+                    for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+                    return btoa(out);
+                };
+                rlPdfFontLoading = Promise.all(RL_PDF_FONT_FILES.map(([style, f]) =>
+                    fetch('/shared/fonts/pdf/NotoSans-' + f + '.ttf')
+                        .then(r => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); })
+                        .then(buf => [style, f, toB64(buf)])))
+                    .then(list => (rlPdfFontData = list))
+                    .catch(e => { rlPdfFontLoading = null; throw e; });
+            }
+            let timer;
+            const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('font timeout')), 4000); });
+            return Promise.race([rlPdfFontLoading, timeout]).finally(() => clearTimeout(timer));
+        }
+        function rlUsePdfFont(doc, list) {
+            list.forEach(([style, f, b64]) => {
+                const file = 'NotoSans-' + f + '.ttf';
+                doc.addFileToVFS(file, b64);
+                doc.addFont(file, 'NotoSans', style);
+            });
+        }
+        function rlHrs(h) { return String(Math.round((parseFloat(h) || 0) * 100) / 100); }
+        // '07:00' -> '0700' (exports use 24-hour HHMM)
+        function rlHHMM(t) { const s = String(t || '').trim(), m = s.match(/^(\d{1,2}):(\d{2})$/); return m ? m[1].padStart(2, '0') + m[2] : s; }
+        function rlSignerName() {
+            const name = (localStorage.getItem('bendbsn_displayName') || '').trim();
+            let cred = '';
+            try {
+                const r = JSON.parse(localStorage.getItem('bendbsn_role_v2') || '{}');
+                if (r && r.label) cred = r.year ? r.label + ' (' + r.year + ')' : r.label;
+            } catch (e) {}
+            return { name, signer: [name, cred].filter(Boolean).join(', ') };
+        }
+
+        // Table in the kit's style: 1 pt top rule, sage header row, hair row rules,
+        // 0.75 pt rule under the last row. Rows: { cells: [...], detail: [text, ...] }
+        // (detail lines run under the row from column 2, 8 pt muted). total: bold row
+        // with a 0.75 pt rule above. Header repeats after a page break; a row taller
+        // than 60 mm continues its detail lines on the next page.
+        function rlPdfTable(P, fontName, cols, rows, total) {
+            const doc = P.doc, T = P.T, M = T.M, CW = T.CW, CPX = 1.6, CPY = 1.1;
+            const fixed = cols.reduce((s, c) => s + (c.w || 0), 0);
+            const nFlex = cols.filter(c => !c.w).length || 1;
+            const widths = cols.map(c => c.w || (CW - fixed) / nFlex);
+            const xs = []; widths.reduce((x, w, i) => { xs[i] = x; return x + w; }, M);
+            const spanX = cols.length > 1 ? xs[1] : M, spanW = M + CW - spanX - CPX * 2;
+            const setC = c => doc.setTextColor(c[0], c[1], c[2]);
+            const hline = (y, w, c) => { doc.setLineWidth(w); doc.setDrawColor(c[0], c[1], c[2]); doc.line(M, y, M + CW, y); };
+            const lineW = l => l.atoms.length ? l.atoms[l.atoms.length - 1].dx + l.atoms[l.atoms.length - 1].w : 0;
+            const hOf = ls => ls.reduce((h, l, i) => h + l.h + (i < ls.length - 1 ? l.gap : 0), 0);
+            function paint(ls, x, top, w, align) {
+                ls.forEach(l => {
+                    const b = top + l.h * 0.74, dx = align === 'right' ? w - lineW(l) : 0;
+                    l.atoms.forEach(a => {
+                        doc.setFont(fontName, a.style); doc.setFontSize(a.fs);
+                        setC(a.color === 'muted' ? T.MUTED : T.INK);
+                        doc.text(a.text, x + dx + a.dx, b);
+                    });
+                    top += l.h + l.gap;
+                });
+            }
+            const cellLines = (txt, i, bold) => P.layoutText(txt == null ? '' : String(txt), widths[i] - CPX * 2, { fs: 9, lh: 4.2, bold: !!bold || !!cols[i].bold });
+            const hdr = cols.map((c, i) => P.layoutText(c.title || '', widths[i] - CPX * 2, { fs: 8.5, lh: 4.0, bold: true }));
+            const hdrH = Math.max.apply(null, hdr.map(hOf)) + CPY * 2;
+            function drawHeader() {
+                doc.setFillColor(T.BAND[0], T.BAND[1], T.BAND[2]);
+                doc.rect(M, P.y, CW, hdrH, 'F');
+                hline(P.y, T.W_HEAVY, T.INK);
+                hdr.forEach((ls, i) => paint(ls, xs[i] + CPX, P.y + CPY, widths[i] - CPX * 2, cols[i].align));
+                P.y += hdrH;
+                hline(P.y, T.W_FRAME, T.INK);
+            }
+            const laid = rows.map(r => {
+                const main = r.cells.map((c, i) => cellLines(c, i));
+                let det = [];
+                (r.detail || []).filter(Boolean).forEach(t => {
+                    det = det.concat(P.layoutText(t, spanW, { fs: 8, lh: 3.6, color: 'muted' }));
+                });
+                const mainH = Math.max.apply(null, main.map(hOf));
+                return { main, det, mainH, h: mainH + (det.length ? 0.6 + hOf(det) : 0) + CPY * 2 };
+            });
+            const fresh = T.LIMIT - T.TOP2 - 6.4 - 2 - hdrH;   // room under a repeated band + header
+            // the band (drawn by the caller) needs the header and two rows below it
+            drawHeader();
+            laid.forEach((r, ri) => {
+                // a short row moves whole to the next page; a tall one (long notes)
+                // starts here and carries its detail lines over
+                if (P.y + r.h > T.LIMIT && r.h <= Math.min(fresh, 60)) { hline(P.y, T.W_FRAME, T.INK); P.newPage(); drawHeader(); }
+                let det = r.det.slice(), first = true;
+                while (true) {
+                    if (first && P.y + CPY * 2 + r.mainH > T.LIMIT) { hline(P.y, T.W_FRAME, T.INK); P.newPage(); drawHeader(); }
+                    const top = P.y;
+                    let used = 0;
+                    if (first) {
+                        r.main.forEach((ls, i) => paint(ls, xs[i] + CPX, top + CPY, widths[i] - CPX * 2, cols[i].align));
+                        used = r.mainH;
+                    } else {
+                        const c = cellLines(rows[ri].cells[0] + ' (cont.)', 0);
+                        paint(c, xs[0] + CPX, top + CPY, widths[0] - CPX * 2);
+                        used = hOf(c);
+                    }
+                    // detail lines that fit on this page
+                    let take = 0, dh = 0;
+                    const room = T.LIMIT - top - CPY * 2 - used - 0.6;
+                    while (take < det.length && dh + det[take].h <= room + 0.01) { dh += det[take].h + det[take].gap; take++; }
+                    if (take) paint(det.slice(0, take), spanX + CPX, top + CPY + (first ? used : 0) + 0.6, spanW);
+                    const body = first ? used + (take ? 0.6 + dh : 0) : Math.max(used, 0.6 + dh);
+                    P.y = top + body + CPY * 2;
+                    det = det.slice(take); first = false;
+                    if (!det.length) break;
+                    hline(P.y, T.W_FRAME, T.INK); P.newPage(); drawHeader();
+                }
+                if (ri < laid.length - 1) hline(P.y, T.W_THIN, T.HAIR);
+            });
+            hline(P.y, T.W_FRAME, T.INK);
+            if (total) {
+                const tl = total.map((c, i) => cellLines(c, i, true));
+                const th = Math.max.apply(null, tl.map(hOf)) + CPY * 2;
+                if (P.y + th > T.LIMIT) { P.newPage(); drawHeader(); }
+                tl.forEach((ls, i) => paint(ls, xs[i] + CPX, P.y + CPY, widths[i] - CPX * 2, cols[i].align));
+                P.y += th;
+                hline(P.y, T.W_FRAME, T.INK);
+            }
+            P.y += 2;
+        }
+        // room a band keeps below it: the table header plus its first rows
+        function rlTableKeep(rowsH) { return 8 + rowsH; }
+
+        async function exportRlHoursPdf(btn) {
+            if (btn && btn.disabled) return;
+            if (!rlEntries.length) { showToast('No entries to export.', 'warning'); return; }
+            const label = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Building PDF…'; }
+            try {
+                await Promise.all([rlLoadLib('jspdf'), rlLoadLib('kit')]);
+                const X = window.BsnExport;
+                const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
+                let fontList = null;
+                try { fontList = await rlLoadPdfFont(); rlUsePdfFont(doc, fontList); }
+                catch (fe) { fontList = null; console.warn('PDF font not loaded, using Helvetica:', fe && fe.message); }
+                rlPdfSafeDoc(doc, !!fontList);
+                const fontName = fontList ? 'NotoSans' : 'helvetica';
+
+                const entries = [...rlEntries].sort((a, b) => (a.date || '').localeCompare(b.date || '') ||
+                    (a.shiftStart || '').localeCompare(b.shiftStart || ''));
+                const dates = entries.map(e => e.date).filter(Boolean);
+                const first = dates[0] || '', last = dates[dates.length - 1] || '';
+                const range = first ? (first === last ? X.fmtDate(first) : X.fmtDate(first) + ' – ' + X.fmtDate(last)) : '';
+                const total = entries.reduce((s, e) => s + (parseFloat(e.hours) || 0), 0);
+                const who = rlSignerName();
+                const now = new Date();
+                const when = X.fmtDate(now) + ' ' + String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+
+                doc.setProperties({ title: 'Clinical Rotation Hours', subject: range, author: who.name, creator: 'BendBSN' });
+                if (doc.setLanguage) doc.setLanguage('en-US');
+                const P = X.pdf.create(doc, { font: fontName });
+
+                // Header
+                P.masthead('Clinical Hours');
+                P.title('Clinical Rotation Hours', range);
+                P.frame([{ grid: [{ label: 'Student', value: who.name, bold: true }, { label: 'Date range', value: range },
+                    { label: 'Total hours', value: rlHrs(total), bold: true }, { label: 'Entries', value: String(entries.length) }] }]);
+
+                // Hours by unit
+                const units = {};
+                entries.forEach(e => {
+                    const u = e.unit || 'Unknown';
+                    units[u] = units[u] || { n: 0, h: 0 };
+                    units[u].n++; units[u].h += parseFloat(e.hours) || 0;
+                });
+                const unitRows = Object.entries(units).sort((a, b) => b[1].h - a[1].h)
+                    .map(([u, v]) => ({ cells: [u, String(v.n), rlHrs(v.h)] }));
+                const unitCols = [{ title: 'Unit' }, { title: 'Entries', w: 24, align: 'right' }, { title: 'Hours', w: 24, align: 'right' }];
+                P.band('', 'Hours by unit', '', rlTableKeep(Math.min(unitRows.length, 2) * 6.4 + 6.4));
+                rlPdfTable(P, fontName, unitCols, unitRows, ['Total', String(entries.length), rlHrs(total)]);
+                P.endBand();
+
+                // Shift log
+                const logRows = entries.map(e => {
+                    const detail = [];
+                    if (e.population) detail.push('Population: ' + e.population);
+                    if (e.skills && e.skills.length) detail.push('Skills: ' + e.skills.join('; '));
+                    if (e.notes) detail.push('Notes: ' + e.notes);
+                    const times = [rlHHMM(e.shiftStart), rlHHMM(e.shiftEnd)].filter(Boolean).join('–');
+                    return { cells: [X.fmtDate(e.date), X.dotJoin([e.facility, e.unit]), e.shift || '', times, rlHrs(e.hours), e.preceptor || ''], detail };
+                });
+                const logCols = [{ title: 'Date', w: 21 }, { title: 'Facility · Unit' }, { title: 'Shift', w: 34 },
+                    { title: 'Start–End', w: 20 }, { title: 'Hours', w: 13, align: 'right' }, { title: 'Preceptor', w: 33 }];
+                P.band('', 'Shift log', entries.length + (entries.length === 1 ? ' entry' : ' entries'), rlTableKeep(20));
+                rlPdfTable(P, fontName, logCols, logRows, ['Total', '', '', '', rlHrs(total), '']);
+                P.endBand();
+
+                // Skills performed
+                const skillMap = {};
+                entries.forEach(e => (e.skills || []).forEach(s => { skillMap[s] = (skillMap[s] || 0) + 1; }));
+                const skillRows = Object.entries(skillMap).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                    .map(([s, c]) => ({ cells: [s, String(c)] }));
+                if (skillRows.length) {
+                    P.band('', 'Skills performed', '', rlTableKeep(Math.min(skillRows.length, 2) * 6.4));
+                    rlPdfTable(P, fontName, [{ title: 'Skill' }, { title: 'Count', w: 24, align: 'right' }], skillRows, null);
+                    P.endBand();
+                }
+
+                // Student signature, then running header + footer
+                P.signature(who.signer, when);
+                P.finalize({ headerLeft: X.dotJoin(['Clinical Rotation Hours', range]), headerRight: who.name,
+                    footerLeft: X.dotJoin(['Clinical Hours Summary', who.name, range]) });
+
+                doc.save('RotationHours_' + (first || localDateStr()) + '_' + (last || localDateStr()) + '.pdf');
+                showToast('PDF exported.', 'success');
+            } catch (e) {
+                console.error('Hours summary PDF error:', e);
+                showToast('Error generating PDF: ' + (e && e.message ? e.message : e), 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = label; }
+            }
         }
 
         // ---- Competency Checklists ----
@@ -1348,7 +1632,7 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'lab_tracker_' + new Date().toISOString().slice(0,10) + '.csv';
+            a.download = 'lab_tracker_' + localDateStr() + '.csv';
             a.click();
             URL.revokeObjectURL(url);
             showToast('CSV exported.', 'success');

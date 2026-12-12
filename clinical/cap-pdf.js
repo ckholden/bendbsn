@@ -34,10 +34,96 @@
     const PDF_MAP_RE = new RegExp('[' + Object.keys(PDF_CHAR_MAP).join('') + ']', 'g');
     // Latin-1 plus the CP1252 extras WinAnsi adds in 0x80-0x9F
     const PDF_UNSUPPORTED_RE = /[^\u0000-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/gu;
+    // With the embedded Noto Sans subset (shared/fonts/pdf/, the same files
+    // RN Notes uses) >= -> delta and friends print as real symbols; only what
+    // the subset lacks is mapped. The ranges match the subset's cmap. The
+    // mapping follows the font in use at the moment: the Times essay pages
+    // (WinAnsi) keep the map above.
+    const PDF_NOTO_MAP = { '⚠': '!', '✓': 'OK', '✔': 'OK', '✗': 'X', '✘': 'X', '️': '', '​': '' };
+    const PDF_NOTO_MAP_RE = /[⚠✓✔✗✘️​]/g;
+    const PDF_NOTO_UNSUPPORTED_RE = /[^\u0000-ſƒˆˇ˘-˝Α-ΡΣ-ω‐-‧‰-›⁰ⁱ⁴-₎ₐ-ₜ€№™⅐-⅟←-↔↗↘⇒−≈≠≤≥]/gu;
+    const NOTO = 'NotoSans';
+    let ACTIVE_DOC = null;      // the document being built (set per generate())
+    function notoActive() {
+        try { return !!ACTIVE_DOC && ACTIVE_DOC.getFont().fontName === NOTO; } catch (e) { return false; }
+    }
     function pdfSafe(s) {
-        return String(s == null ? '' : s)
+        const str = String(s == null ? '' : s);
+        if (notoActive()) {
+            // a control character makes jsPDF drop the rest of the string
+            return str.replace(/\t/g, ' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+                .replace(PDF_NOTO_MAP_RE, function (ch) { return PDF_NOTO_MAP[ch]; })
+                .replace(PDF_NOTO_UNSUPPORTED_RE, '?');
+        }
+        return str
             .replace(PDF_MAP_RE, function (ch) { return PDF_CHAR_MAP[ch]; })
             .replace(PDF_UNSUPPORTED_RE, '?');
+    }
+
+    // Noto Sans for the PDF, fetched once per page (the service worker caches
+    // it). If it can't load in 4 s the export goes ahead in Helvetica with the
+    // map above. Same loader as RN Notes (app/index.html loadPdfFont).
+    const PDF_FONT_FILES = [['normal', 'Regular'], ['bold', 'Bold'], ['italic', 'Italic'], ['bolditalic', 'BoldItalic']];
+    let pdfFontData = null, pdfFontLoading = null;
+    function loadFont() {
+        if (pdfFontData) return Promise.resolve(pdfFontData);
+        if (typeof fetch !== 'function') return Promise.reject(new Error('fetch unavailable'));
+        if (!pdfFontLoading) {
+            const toB64 = function (buf) {
+                const b = new Uint8Array(buf); let out = '';
+                for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+                return btoa(out);
+            };
+            pdfFontLoading = Promise.all(PDF_FONT_FILES.map(function (p) {
+                return fetch('/shared/fonts/pdf/NotoSans-' + p[1] + '.ttf')
+                    .then(function (r) { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); })
+                    .then(function (buf) { return [p[0], p[1], toB64(buf)]; });
+            })).then(function (list) { pdfFontData = list; return list; })
+                .catch(function (e) { pdfFontLoading = null; throw e; });
+        }
+        let timer;
+        const timeout = new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error('font timeout')); }, 4000); });
+        return Promise.race([pdfFontLoading, timeout]).then(function (v) { clearTimeout(timer); return v; },
+            function (e) { clearTimeout(timer); throw e; });
+    }
+    // Registers the loaded font on doc; returns the sans family to use
+    function useFont(doc) {
+        if (!pdfFontData) return 'helvetica';
+        try {
+            pdfFontData.forEach(function (p) {
+                const file = 'NotoSans-' + p[1] + '.ttf';
+                doc.addFileToVFS(file, p[2]);
+                doc.addFont(file, NOTO, p[0]);
+            });
+            return NOTO;
+        } catch (e) {
+            console.warn('[CAP PDF] font not usable, using Helvetica:', e && e.message);
+            return 'helvetica';
+        }
+    }
+
+    // House style "Clinical Chart" (shared/export-kit.js THEME): colours,
+    // line weights (mm) and the date format. The kit's page geometry is RN
+    // Notes' (15.9 mm, portrait only); the packet keeps its own 18 mm box and
+    // landscape pages, so the drawing helpers here are local.
+    const THEME = {
+        INK: [35, 40, 43], ACCENT: [47, 107, 95], BAND: [221, 229, 217],
+        MUTED: [79, 88, 83], RULE: [122, 132, 127], HAIR: [163, 172, 167],
+        W_MAST: 0.44, W_HEAVY: 0.35, W_FRAME: 0.26, W_THIN: 0.18
+    };
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    // MM/DD/YYYY from 'YYYY-MM-DD', 'M/D/YY' or 'M/D/YYYY'; other text as typed
+    function fmtDate(v) {
+        const s = String(v == null ? '' : v).trim();
+        let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+        if (m) return pad2(m[2]) + '/' + pad2(m[3]) + '/' + m[1];
+        m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+        if (m) return pad2(m[1]) + '/' + pad2(m[2]) + '/' + (m[3].length === 2 ? '20' + m[3] : m[3]);
+        return s;
+    }
+    // ' · ' join that drops empty parts (and their separator)
+    function dotJoin(parts) {
+        return parts.filter(function (p) { return p != null && String(p).trim() !== ''; }).map(function (p) { return String(p).trim(); }).join('  ·  ');
     }
 
     // US Letter, like the program's Word form
@@ -61,57 +147,113 @@
     // (the lowest a line may reach), 18 mm each unless L.box() changes them
     // (course-profile essay pages use 1"). Form renderers always run at the
     // default 18/18/18 box.
-    function makeLayout(doc) {
+    function makeLayout(doc, sans) {
         let pw = doc.internal.pageSize.getWidth();
         let ph = doc.internal.pageSize.getHeight();
         let m = 18;                // side margin in mm
         let mt = 18;               // top: first line on a new page
         let mb = 18;               // bottom limit
         let cw = pw - m * 2;       // content width
-        const ACCENT = [31, 78, 121];  // #1F4E79-ish
-        const TEXT = [26, 58, 92];
-        const MUTED = [90, 104, 122];
-        const LINE = [209, 220, 232];
+        const SANS = sans || 'helvetica';
+        const ACCENT = THEME.ACCENT;   // juniper: rules, brand word; never body text
+        const TEXT = THEME.INK;        // basalt: all text
+        const MUTED = THEME.MUTED;
+        const LINE = THEME.RULE;
+        const HAIR = THEME.HAIR;
+        const BAND = THEME.BAND;
 
         const L = {
             doc: doc,
+            sans: SANS,
             pw: pw, ph: ph, m: m, cw: cw, mt: mt, mb: mb,
             y: 30,
             ACCENT: ACCENT,
             TEXT: TEXT,
             MUTED: MUTED,
             LINE: LINE,
+            HAIR: HAIR,
+            BAND: BAND,
 
-            // Track context for the page footer
+            // Track context for the running header / footer
             resident: '',
+            headLeft: '',          // running header (pages 2+), left
+            headRight: '',         // running header, right
+            footLeft: '',          // footer, left (footer())
+            curBand: null,         // module band repeated with " (cont.)" on a new page
             pageNum: 1,
             // Orientation for pages added mid-module (a landscape module that
             // overflows continues on landscape pages). generate() sets it per module.
             orientation: 'portrait',
-            // What addPage() draws at the top of a new page: 'strip' (the
-            // branded bar, default), 'plain' (muted headerText + hairline) or
-            // 'none'.
-            headerStyle: 'strip',
-            headerText: '',
-            // true = addPage() draws no footer; the caller numbers the pages
-            // ("Page i of n") once the document is complete.
-            deferFooter: false,
+            // What addPage() draws at the top of a new page: 'running' (the
+            // house running header, headLeft | headRight; default) or 'none'.
+            // Footers are drawn at the end ("Page i of n"), see footer().
+            headerStyle: 'running',
+            // Profile path: what each page holds ('essay' | 'form' | 'page'),
+            // set by startPage(); null on the standard path
+            pageKinds: null,
+            pageKind: null,
             // First / last page a prose helper drew on (see touch())
             touchFirst: null,
             touchLast: null,
 
-            // Checkbox glyph that the standard (WinAnsi) fonts render reliably
+            // Checkbox token. Measured as text (so wrapping is unchanged) and
+            // painted as a drawn box by cbText() wherever it is printed.
             cb: function (on) { return on ? '[x]' : '[ ]'; },
 
-            // family: 'helvetica' (default) or 'times' (profile essay pages)
+            // family: the sans (default: Noto Sans when loaded, else Helvetica)
+            // or 'times' (profile essay pages)
             setText: function (rgb, size, style, family) {
                 doc.setTextColor(rgb[0], rgb[1], rgb[2]);
                 if (size) doc.setFontSize(size);
-                if (style) doc.setFont(family || 'helvetica', style);
+                if (style) doc.setFont(family || SANS, style);
                 // Remember the current text style so addPage() can restore it
                 const prev = this._txt || {};
                 this._txt = { rgb: rgb, size: size || prev.size, style: style || prev.style,
-                              family: style ? (family || 'helvetica') : prev.family };
+                              family: style ? (family || SANS) : prev.family };
+            },
+
+            // Drawn checkbox (spec 9): a 2.6 mm square sitting 2.2 mm above the
+            // baseline at (x, base); ticked = an X of two strokes. Scaled down
+            // for text under 8.5 pt so it stays inside the line.
+            checkbox: function (x, base, on, size) {
+                const s = Math.min(2.6, (size || 8.5) * 0.3);
+                const top = base - s * 0.85;
+                doc.setDrawColor(TEXT[0], TEXT[1], TEXT[2]);
+                doc.setLineWidth(THEME.W_FRAME);
+                doc.rect(x, top, s, s, 'S');
+                if (on) {
+                    doc.setLineWidth(THEME.W_HEAVY);
+                    doc.line(x + 0.5, top + 0.5, x + s - 0.5, top + s - 0.5);
+                    doc.line(x + 0.5, top + s - 0.5, x + s - 0.5, top + 0.5);
+                }
+            },
+            // One line of text at (x, base) in the current font, with every
+            // '[x]' / '[ ]' token painted as a drawn checkbox in the token's
+            // own width; the text after a ticked box (up to the next box) is
+            // bold. Plain lines go straight to doc.text.
+            cbText: function (ln, x, base) {
+                const s = String(ln == null ? '' : ln);
+                if (s.indexOf('[x]') === -1 && s.indexOf('[ ]') === -1) { doc.text(s, x, base); return; }
+                const t = this._txt || {};
+                const size = doc.getFontSize();
+                const fam = t.family || SANS, style = t.style || 'normal';
+                const parts = s.split(/(\[x\]|\[ \])/);
+                let cx = x, bold = false;
+                parts.forEach(function (p) {
+                    if (p === '[x]' || p === '[ ]') {
+                        doc.setFont(fam, style);
+                        const w = doc.getTextWidth(p);
+                        L.checkbox(cx, base, p === '[x]', size);
+                        cx += w;
+                        bold = p === '[x]';
+                        return;
+                    }
+                    if (!p) return;
+                    doc.setFont(fam, bold ? 'bold' : style);
+                    doc.text(p, cx, base);
+                    cx += doc.getTextWidth(p);
+                });
+                doc.setFont(fam, style);
             },
 
             // Margin box for the pages that follow (and this one's text width)
@@ -137,41 +279,59 @@
                 cw = pw - m * 2;
                 this.pw = pw; this.ph = ph; this.cw = cw;
                 this.pageNum += 1;
+                if (this.pageKinds) this.pageKinds[this.pageNum] = this.pageKind;
                 this.y = mt;
                 this.drawHeader();
+                // A module that runs onto a new page repeats its band
+                if (this.curBand && this.headerStyle !== 'none') this.band(this.curBand + ' (cont.)', true);
                 if (prev) this.setText(prev.rgb, prev.size, prev.style, prev.family);
             },
-            // Top-of-page header per headerStyle; leaves y at the top margin
+            // Top-of-page header per headerStyle ('none', or anything else =
+            // the house running header); leaves y at the top margin.
             drawHeader: function () {
-                if (this.headerStyle === 'plain') {
-                    if (this.headerText) {
-                        this.setText(MUTED, 8, 'normal');
-                        doc.text(doc.splitTextToSize(pdfSafe(this.headerText), cw)[0] || '', m, 10);
-                    }
-                    doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
-                    doc.setLineWidth(0.2);
-                    doc.line(m, 12, pw - m, 12);
-                    this.y = mt;
-                    return;
-                }
                 if (this.headerStyle === 'none') { this.y = mt; return; }
-                this.addHeaderStrip();
-            },
-            addHeaderStrip: function () {
-                // Small branding strip on subsequent pages
-                doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-                doc.rect(0, 0, pw, 8, 'F');
-                this.setText([255, 255, 255], 9, 'bold');
-                doc.text('Clinical Assessment Packet', m, 5.5);
-                if (this.resident) {
-                    doc.text(pdfSafe(this.resident), pw - m, 5.5, { align: 'right' });
-                }
+                this.runningHeader();
                 this.y = mt;
             },
-            addFooter: function () {
-                if (this.deferFooter) return;
-                this.setText(MUTED, 8, 'normal');
-                doc.text('Page ' + this.pageNum, pw / 2, ph - 8, { align: 'center' });
+            // Running header (pages 2+): headLeft | headRight, 7.5 pt muted,
+            // baseline 10 mm, 0.5 pt rule at 12 mm
+            runningHeader: function () {
+                const left = pdfSafe(this.headLeft || ''), right = pdfSafe(this.headRight || '');
+                this.setText(MUTED, 7.5, 'normal');
+                const rw = right ? Math.min(doc.getTextWidth(right), cw * 0.45) : 0;
+                if (right) doc.text(doc.splitTextToSize(right, cw * 0.45)[0] || '', pw - m, 10, { align: 'right' });
+                if (left) doc.text(doc.splitTextToSize(left, cw - rw - 6)[0] || '', m, 10);
+                doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                doc.setLineWidth(THEME.W_THIN);
+                doc.line(m, 12, pw - m, 12);
+            },
+            // The footer is drawn once the page count is known (footer()).
+            addFooter: function () {},
+            // Footer on page i of n: rule at ph-13, text baseline ph-9; left
+            // footLeft (muted), right "Page X of Y" with X and Y bold ink.
+            // Uses this page's own width, so landscape pages line up too.
+            footer: function (i, n) {
+                const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
+                const m = 18;
+                doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                doc.setLineWidth(THEME.W_THIN);
+                doc.line(m, h - 13, w - m, h - 13);
+                const base = h - 9;
+                const segs = [['Page ', 'normal', MUTED], [String(i), 'bold', TEXT], [' of ', 'normal', MUTED], [String(n), 'bold', TEXT]];
+                doc.setFontSize(7.5);
+                let tw = 0;
+                segs.forEach(function (sg) { doc.setFont(SANS, sg[1]); tw += doc.getTextWidth(sg[0]); });
+                let x = w - m - tw;
+                segs.forEach(function (sg) {
+                    doc.setFont(SANS, sg[1]);
+                    doc.setTextColor(sg[2][0], sg[2][1], sg[2][2]);
+                    doc.text(sg[0], x, base);
+                    x += doc.getTextWidth(sg[0]);
+                });
+                if (this.footLeft) {
+                    this.setText(MUTED, 7.5, 'normal');
+                    doc.text(doc.splitTextToSize(pdfSafe(this.footLeft), (w - m * 2) - tw - 6)[0] || '', m, base);
+                }
             },
             // Record that something was drawn on the current page
             touch: function () {
@@ -179,21 +339,35 @@
                 this.touchLast = this.pageNum;
             },
 
-            // Section heading
-            h1: function (text) {
-                this.pageBreakIfNeeded(14);
-                this.y += 2;
-                this.setText(ACCENT, 14, 'bold');
-                doc.text(pdfSafe(text), m, this.y);
-                this.y += 2;
+            // Section band (spec 6): full content width, 6.4 mm, sage fill
+            // with a 1 pt juniper rule on top, title bold 10 pt ink at m + 1.5.
+            // L.y is a baseline position: at the top of a page the band sits
+            // just under the running header; elsewhere just below the last
+            // line. Leaves y on the first baseline under the band.
+            band: function (text, cont) {
+                const atTop = this.y <= mt + 0.01;
+                const y0 = atTop ? this.y - 3 : this.y + 0.5;
+                const H = 6.4;
+                doc.setFillColor(BAND[0], BAND[1], BAND[2]);
+                doc.rect(m, y0, cw, H, 'F');
                 doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-                doc.setLineWidth(0.4);
-                doc.line(m, this.y, m + cw, this.y);
-                this.y += 6;
+                doc.setLineWidth(THEME.W_HEAVY);
+                doc.line(m, y0, m + cw, y0);
+                this.setText(TEXT, 10, 'bold');
+                doc.text(doc.splitTextToSize(pdfSafe(text), cw - 3)[0] || '', m + 1.5, y0 + 4.5);
+                this.y = y0 + H + 4.8;
+                if (!cont) this.curBand = text;
+            },
+            // Section heading = band. Starts a new page unless the band and
+            // about three lines fit here.
+            h1: function (text) {
+                this.curBand = null;
+                this.pageBreakIfNeeded(22);
+                this.band(text);
             },
             h2: function (text) {
                 this.pageBreakIfNeeded(10);
-                this.setText(ACCENT, 11, 'bold');
+                this.setText(TEXT, 10, 'bold');
                 // Wrap: some h2s carry student text (concept-map problem names)
                 const lines = doc.splitTextToSize(pdfSafe(text), cw);
                 lines.forEach(function (ln, ix) {
@@ -212,11 +386,11 @@
                 this.y += 5;
             },
 
-            // Small uppercase label line
+            // Field label line (sentence case as written, 8.5 pt bold ink)
             label: function (text) {
                 this.pageBreakIfNeeded(5);
-                this.setText(MUTED, 8, 'bold');
-                doc.text(pdfSafe(String(text || '').toUpperCase()), m, this.y);
+                this.setText(TEXT, 8.5, 'bold');
+                doc.text(pdfSafe(String(text || '')), m, this.y);
                 this.y += 4;
             },
 
@@ -254,11 +428,11 @@
                 const labelW = doc.getTextWidth(label + ':');
                 this.setText(TEXT, 9, 'normal');
                 const lines = doc.splitTextToSize(pdfSafe(value), cw - (indent || 0) - labelW - 4);
-                doc.text(lines[0] || '', x + labelW + 2, this.y);
+                this.cbText(lines[0] || '', x + labelW + 2, this.y);
                 for (let i = 1; i < lines.length; i++) {
                     this.y += 4;
                     if (this.y > ph - mb) this.addPage();
-                    doc.text(lines[i], x + labelW + 2, this.y);
+                    this.cbText(lines[i], x + labelW + 2, this.y);
                 }
                 this.y += 5;
             },
@@ -266,11 +440,11 @@
             // Score box
             scoreBox: function (num, label, risk, riskLevel) {
                 this.pageBreakIfNeeded(14);
-                doc.setFillColor(248, 250, 252);
-                doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-                doc.setLineWidth(0.3);
-                doc.roundedRect(m, this.y, cw, 12, 2, 2, 'FD');
-                this.setText(ACCENT, 18, 'bold');
+                // No fill: a framed result row (0.75 pt ink), so it reads in B&W
+                doc.setDrawColor(TEXT[0], TEXT[1], TEXT[2]);
+                doc.setLineWidth(THEME.W_FRAME);
+                doc.rect(m, this.y, cw, 12, 'S');
+                this.setText(TEXT, 18, 'bold');
                 doc.text(pdfSafe(num), m + 5, this.y + 8.5);
                 this.setText(TEXT, 9.5, 'bold');
                 doc.text(pdfSafe(label), m + 24, this.y + 7.5);
@@ -282,7 +456,7 @@
             // Simple row divider
             divider: function () {
                 doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
-                doc.setLineWidth(0.2);
+                doc.setLineWidth(THEME.W_THIN);
                 doc.line(m, this.y, m + cw, this.y);
                 this.y += 3;
             },
@@ -302,6 +476,14 @@
             //   as OMEGA).
             table: function (headers, rows, colWidths, opts) {
                 // colWidths sum should = cw (all in mm)
+                // House table (spec 8): 1 pt ink top rule; header row(s) on the
+                // sage band, bold ink, 0.75 pt ink rule under them; body rows
+                // with 0.5 pt hair rules between; 0.75 pt ink under the last
+                // row. No outer box. opts.vrules = hair column rules (numeric
+                // flowsheets and write-in grids). Blank header cells merge into
+                // the cell on their left; a group row with only its first cell
+                // filled prints as one merged sage row, any other group row as
+                // a bold total row with a 0.75 pt rule above.
                 opts = opts || {};
                 const fs = opts.fontSize || 8.5;
                 const lineH = opts.fontSize ? fs * 0.47 : 4;
@@ -310,68 +492,87 @@
                 const minRowH = opts.minRowH || 0;
                 const boldCols = opts.boldCols || [];
                 const groupRows = opts.groupRows || [];
+                const vrules = !!opts.vrules;
+                const xs = [];
+                colWidths.reduce(function (x, w, i) { xs[i] = x; return x + w; }, 0);
+                const fullW = colWidths.reduce(function (a, b) { return a + b; }, 0);
 
-                function cellBold(i, bold) { return bold === true || bold === 'group' || (bold === 'body' && boldCols.indexOf(i) !== -1); }
-                // bold: true = header row, 'body' = body row (boldCols apply),
-                // 'group' = group heading row, false = plain
-                function wrapCells(cells, bold) {
-                    doc.setFontSize(fs);
-                    return cells.map(function (cell, i) {
-                        doc.setFont('helvetica', cellBold(i, bold) ? 'bold' : 'normal');
-                        return doc.splitTextToSize(pdfSafe(cell == null ? '' : cell), colWidths[i] - padX * 2);
+                function cellText(c) { return c == null ? '' : String(c); }
+                // Segments of a row: [{ x, w, text, col }] (x relative to m)
+                function segsOf(cells, kind) {
+                    if (kind === 'group') return [{ x: 0, w: fullW, text: cellText(cells[0]), col: 0 }];
+                    const out = [];
+                    cells.forEach(function (c, i) {
+                        const t = cellText(c);
+                        if ((kind === true || kind === 'sub') && t === '' && out.length) { out[out.length - 1].w += colWidths[i]; return; }
+                        out.push({ x: xs[i], w: colWidths[i], text: t, col: i });
                     });
+                    return out;
                 }
-                function rowHeight(wrapped, body) {
+                function segBold(sg, kind) {
+                    return kind === true || kind === 'group' || kind === 'total' || (kind === 'body' && boldCols.indexOf(sg.col) !== -1);
+                }
+                function segSize(kind) { return kind === 'sub' ? Math.min(7.5, fs) : fs; }
+                // Row = { kind, segs: [{..., lines[]}] }
+                function wrapRow(cells, kind) {
+                    const segs = segsOf(cells, kind);
+                    doc.setFontSize(segSize(kind));
+                    segs.forEach(function (sg) {
+                        doc.setFont(SANS, segBold(sg, kind) ? 'bold' : 'normal');
+                        sg.lines = doc.splitTextToSize(pdfSafe(sg.text), sg.w - padX * 2);
+                    });
+                    return { kind: kind, segs: segs };
+                }
+                function rowHeight(row) {
                     let maxLines = 1;
-                    wrapped.forEach(function (lines) { if (lines.length > maxLines) maxLines = lines.length; });
-                    return Math.max(padY * 2 + maxLines * lineH, body ? minRowH : 0);
+                    row.segs.forEach(function (sg) { if (sg.lines.length > maxLines) maxLines = sg.lines.length; });
+                    return Math.max(padY * 2 + maxLines * lineH, row.kind === 'body' ? minRowH : 0);
                 }
-                function drawRow(cells, y, bold, fill) {
-                    return paintRow(wrapCells(cells, bold), y, bold, fill);
+                function hrule(y, w, c) {
+                    doc.setDrawColor(c[0], c[1], c[2]);
+                    doc.setLineWidth(w);
+                    doc.line(m, y, m + fullW, y);
                 }
-                // Draws already-wrapped cells (one array of lines per column)
-                function paintRow(wrapped, y, bold, fill) {
-                    const cells = wrapped;
-                    const rowH = rowHeight(wrapped, bold === 'body');
-                    if (fill) {
-                        doc.setFillColor(241, 245, 249);
-                        let xCur = m;
-                        for (let i = 0; i < cells.length; i++) {
-                            doc.rect(xCur, y, colWidths[i], rowH, 'F');
-                            xCur += colWidths[i];
-                        }
+                let prevKind = null;   // kind of the row above on this page (null = top of the table part)
+                function paintRow(row, y) {
+                    const kind = row.kind;
+                    const rowH = rowHeight(row);
+                    const shaded = kind === true || kind === 'sub' || kind === 'group';
+                    if (shaded) {
+                        doc.setFillColor(BAND[0], BAND[1], BAND[2]);
+                        doc.rect(m, y, fullW, rowH, 'F');
                     }
-                    doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
-                    doc.setLineWidth(0.2);
-                    let xCur = m;
-                    for (let i = 0; i < cells.length; i++) {
-                        doc.rect(xCur, y, colWidths[i], rowH, 'S');
-                        const b = cellBold(i, bold);
-                        // Sub-header (captions) rows: muted, not bold
-                        L.setText(bold === true || bold === 'group' ? ACCENT : (bold === 'sub' ? MUTED : TEXT), bold === 'sub' ? Math.min(7.5, fs) : fs, b ? 'bold' : 'normal');
+                    // rule above this row
+                    if (prevKind === null) hrule(y, THEME.W_HEAVY, TEXT);
+                    else if (kind === 'total') hrule(y, THEME.W_FRAME, TEXT);
+                    else if (kind !== 'sub' && prevKind !== 'head-end') hrule(y, THEME.W_THIN, HAIR);
+                    row.segs.forEach(function (sg, si) {
+                        if (vrules && si > 0) {
+                            doc.setDrawColor(HAIR[0], HAIR[1], HAIR[2]);
+                            doc.setLineWidth(THEME.W_THIN);
+                            doc.line(m + sg.x, y, m + sg.x, y + rowH);
+                        }
+                        L.setText(kind === 'sub' ? MUTED : TEXT, segSize(kind), segBold(sg, kind) ? 'bold' : 'normal');
                         let ty = y + padY + 3;
-                        wrapped[i].forEach(function (ln, ix) {
-                            doc.text(ln, xCur + padX, ty);
+                        sg.lines.forEach(function (ln) {
+                            L.cbText(ln, m + sg.x + padX, ty);
                             ty += lineH;
                         });
-                        xCur += colWidths[i];
-                    }
+                    });
+                    prevKind = kind;
                     return rowH;
                 }
-                // Header row(s): the titles, then the optional caption row
+                // Header row(s): the titles, then the optional caption row,
+                // closed by a 0.75 pt ink rule. No header: just the top rule.
                 function drawHeader(y) {
+                    prevKind = null;
                     let h = 0;
-                    if (headers) h += drawRow(headers, y, true, true);
-                    if (opts.subHeaders) {
-                        doc.setFontSize(Math.min(7.5, fs));
-                        doc.setFont('helvetica', 'normal');
-                        const w = opts.subHeaders.map(function (c, i) {
-                            return doc.splitTextToSize(pdfSafe(c || ''), colWidths[i] - padX * 2);
-                        });
-                        h += paintRow(w, y + h, 'sub', true);
-                    }
+                    if (headers) h += paintRow(wrapRow(headers, true), y);
+                    if (opts.subHeaders) h += paintRow(wrapRow(opts.subHeaders, 'sub'), y + h);
+                    if (h) { hrule(y + h, THEME.W_FRAME, TEXT); prevKind = 'head-end'; }
                     return h;
                 }
+                function closePart(y) { hrule(y, THEME.W_FRAME, TEXT); }
 
                 // Header
                 this.pageBreakIfNeeded(headers || opts.subHeaders ? 20 : 12);
@@ -380,34 +581,210 @@
                 // Rows — measured before drawing. A row that doesn't fit moves to
                 // a new page; a row taller than a whole page is split across pages.
                 const bottom = ph - mb;
+                // Where rows start on a continuation page. addPage() repeats the
+                // module band as "<title> (cont.)", so that is below mt: measured
+                // on the first new page, estimated (band = 8.2 mm) until then.
+                let contTop = null;
+                function contRowTop() {
+                    if (contTop !== null) return contTop + hdrH;
+                    const banded = L.curBand && L.headerStyle !== 'none';
+                    return mt + (banded ? 8.2 : 0) + hdrH;
+                }
                 function newTablePage() {
+                    closePart(L.y);
                     L.addPage();
+                    contTop = L.y;
                     L.y += drawHeader(L.y); // re-draw header
                 }
                 const onRow = typeof opts.onRow === 'function' ? opts.onRow : null;
-                rows.forEach(function (row, ri) {
-                    const kind = groupRows.indexOf(ri) !== -1 ? 'group' : 'body';
-                    let wrapped = wrapCells(row, kind);
+                rows.forEach(function (cells, ri) {
+                    let kind = 'body';
+                    if (groupRows.indexOf(ri) !== -1) {
+                        kind = cells.slice(1).every(function (c) { return cellText(c) === ''; }) ? 'group' : 'total';
+                    }
+                    let row = wrapRow(cells, kind);
                     let told = false;
-                    function paintAt(cells) {
+                    function paintAt(r) {
                         const y0 = L.y;
-                        const h = paintRow(cells, y0, kind, kind === 'group');
+                        const h = paintRow(r, y0);
                         if (onRow && !told) { told = true; onRow(ri, y0, h, L.pageNum); }
                         L.y += h;
                     }
-                    for (let guard = 0; guard < 50; guard++) {
-                        const need = rowHeight(wrapped, kind === 'body');
+                    // fresh: this page was just started for this row, so another
+                    // new page can't give more room; split here instead.
+                    let fresh = false;
+                    for (let guard = 0; guard < 200; guard++) {
+                        const need = rowHeight(row);
                         const avail = bottom - L.y;
-                        if (need <= avail) { paintAt(wrapped); return; }
-                        const fullPage = bottom - mt - hdrH;
+                        if (need <= avail) { paintAt(row); return; }
+                        const fullPage = bottom - contRowTop();
                         const fit = Math.floor((avail - padY * 2) / lineH);
-                        if (need <= fullPage || fit < 3) { newTablePage(); continue; }
-                        paintAt(wrapped.map(function (c) { return c.slice(0, fit); }));
-                        wrapped = wrapped.map(function (c) { return c.slice(fit); });
+                        if (!fresh && (need <= fullPage || fit < 3)) { newTablePage(); fresh = true; continue; }
+                        if (fit < 1) { paintAt(row); return; } // no room even on a fresh page: never drop the row
+                        paintAt({ kind: row.kind, segs: row.segs.map(function (sg) { return Object.assign({}, sg, { lines: sg.lines.slice(0, fit) }); }) });
+                        row = { kind: row.kind, segs: row.segs.map(function (sg) { return Object.assign({}, sg, { lines: sg.lines.slice(fit) }); }) };
                         newTablePage();
+                        fresh = true;
+                    }
+                    paintAt(row); // guard ran out: paint what is left rather than lose it
+                });
+                closePart(this.y);
+                this.y += 3;
+            },
+
+            // Field grid (spec 4.3): rows of cells { label, value, span, bold }
+            // over `cols` equal columns; label 7.5 pt muted on top, value 10 pt
+            // ink below, wrapping. Outer frame 0.75 pt ink, inner lines 0.5 pt
+            // rule. Empty values leave the cell blank. Starts at L.y (a top).
+            // A row taller than the room left continues on the next page.
+            fieldGrid: function (rows, cols) {
+                const COL = cw / cols, PADX = 1.3, PADT = 0.9, PADB = 1.1, VLH = 4.4, LBLH = 3.0;
+                const laid = rows.map(function (r) {
+                    let x = 0;
+                    return r.map(function (c) {
+                        const w = COL * (c.span || 1);
+                        L.setText(TEXT, 10, c.bold ? 'bold' : 'normal');
+                        const v = c.value == null ? '' : String(c.value).trim();
+                        const lines = v ? doc.splitTextToSize(pdfSafe(v), w - PADX * 2) : [];
+                        const cell = { x: x, w: w, label: c.label, lines: lines, bold: !!c.bold };
+                        x += w;
+                        return cell;
+                    });
+                });
+                const rowH = function (n) { return PADT + LBLH + Math.max(1, n) * VLH + PADB; };
+                const total = laid.reduce(function (a, r) {
+                    return a + rowH(Math.max.apply(null, r.map(function (c) { return c.lines.length; })));
+                }, 0);
+                // Move to a new page only when the whole grid would fit there
+                if (this.y + total > ph - mb && total <= ph - mb - mt && this.y > mt + 0.01) this.addPage();
+                let top = this.y;
+                function closeFrame() {
+                    doc.setDrawColor(TEXT[0], TEXT[1], TEXT[2]);
+                    doc.setLineWidth(THEME.W_FRAME);
+                    doc.rect(m, top, cw, L.y - top, 'S');
+                }
+                laid.forEach(function (cells) {
+                    let from = 0, first = true;
+                    const need = Math.max(1, Math.max.apply(null, cells.map(function (c) { return c.lines.length; })));
+                    while (from < need || first) {
+                        let fit = Math.floor((ph - mb - L.y - PADT - LBLH - PADB) / VLH);
+                        if (fit < 1) {
+                            closeFrame(); L.addPage(); top = L.y;
+                            fit = Math.floor((ph - mb - L.y - PADT - LBLH - PADB) / VLH);
+                        }
+                        const n = Math.min(fit, need - from);
+                        const h = rowH(n);
+                        const y0 = L.y;
+                        doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                        doc.setLineWidth(THEME.W_THIN);
+                        if (y0 > top + 0.01) doc.line(m, y0, m + cw, y0);
+                        cells.forEach(function (c, ci) {
+                            if (ci > 0) {
+                                doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                                doc.setLineWidth(THEME.W_THIN);
+                                doc.line(m + c.x, y0, m + c.x, y0 + h);
+                            }
+                            L.setText(MUTED, 7.5, 'normal');
+                            doc.text(pdfSafe((c.label || '') + (first ? '' : ' (cont.)')), m + c.x + PADX, y0 + PADT + 2.3);
+                            L.setText(TEXT, 10, c.bold ? 'bold' : 'normal');
+                            let ly = y0 + PADT + LBLH;
+                            c.lines.slice(from, from + n).forEach(function (ln) { doc.text(ln, m + c.x + PADX, ly + VLH * 0.74); ly += VLH; });
+                        });
+                        L.y += h;
+                        from += n;
+                        first = false;
                     }
                 });
-                this.y += 3;
+                closeFrame();
+            },
+            // kv grid (spec 4.4): [label, value] pairs, two per row (label |
+            // value | label | value); a value that needs more than one line
+            // at half width gets a full row. Pairs with no value are left out.
+            // Label cells 30 mm, bold 8.5 pt ink, no fill; values 10 pt ink.
+            // Starts on the baseline L.y; leaves L.y on the next baseline.
+            // A full row too tall for the room left continues on the next page.
+            kvGrid: function (pairs) {
+                const PADX = 1.3, PADT = 0.9, PADB = 1.1, VLH = 4.4, LLH = 3.8, LW = 30;
+                const half = cw / 2;
+                const list = pairs.filter(function (p) { return p[1] != null && String(p[1]).trim() !== ''; });
+                if (!list.length) return;
+                function measure(label, value, vw) {
+                    L.setText(TEXT, 8.5, 'bold');
+                    const ll = doc.splitTextToSize(pdfSafe(label), LW - PADX * 2);
+                    const lc = doc.splitTextToSize(pdfSafe(label + ' (cont.)'), LW - PADX * 2);
+                    L.setText(TEXT, 10, 'normal');
+                    const vl = doc.splitTextToSize(pdfSafe(String(value).trim()), vw - PADX * 2);
+                    return { label: ll, contLabel: lc, value: vl };
+                }
+                // Rows of cells; a cell is { label[], value[] }
+                const rows = [];
+                let pending = null;
+                list.forEach(function (p) {
+                    const m1 = measure(p[0], p[1], half - LW);
+                    if (m1.value.length > 1 || m1.label.length > 2) {
+                        if (pending) { rows.push([pending]); pending = null; }
+                        rows.push([measure(p[0], p[1], cw - LW)]);
+                        return;
+                    }
+                    if (pending) { rows.push([pending, m1]); pending = null; } else pending = m1;
+                });
+                if (pending) rows.push([pending]);
+                // A lone pair in a row keeps its half-width layout (one line)
+                let top = this.y - 3.4;   // the frame's top edge (y is a baseline)
+                this.y = top;
+                function closeFrame() {
+                    doc.setDrawColor(TEXT[0], TEXT[1], TEXT[2]);
+                    doc.setLineWidth(THEME.W_FRAME);
+                    doc.rect(m, top, cw, L.y - top, 'S');
+                }
+                function newPage() {
+                    closeFrame();
+                    L.addPage();
+                    L.y -= 3.4; top = L.y;
+                }
+                const heightOf = function (cells, vFrom, vN) {
+                    return Math.max.apply(null, cells.map(function (c) {
+                        const lab = vFrom ? c.contLabel.length : c.label.length;
+                        return Math.max(lab * LLH + 0.6, (vN == null ? c.value.length : vN) * VLH);
+                    })) + PADT + PADB;
+                };
+                rows.forEach(function (cells) {
+                    const wide = cells.length === 1;
+                    const need = cells[0].value.length;
+                    let from = 0, first = true;
+                    while (first || (wide && from < need)) {
+                        let n = wide ? need - from : null;
+                        let h = heightOf(cells, from, n);
+                        if (L.y + h > ph - mb) {
+                            // Split a tall full row; otherwise move it whole
+                            const room = Math.floor((ph - mb - L.y - PADT - PADB) / VLH);
+                            if (wide && room >= 2 && n > room) { n = room; h = heightOf(cells, from, n); }
+                            else { newPage(); continue; }
+                        }
+                        const y0 = L.y;
+                        doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                        doc.setLineWidth(THEME.W_THIN);
+                        if (y0 > top + 0.01) doc.line(m, y0, m + cw, y0);
+                        cells.forEach(function (c, ci) {
+                            const x = m + (ci ? half : 0);
+                            doc.setDrawColor(LINE[0], LINE[1], LINE[2]);
+                            doc.setLineWidth(THEME.W_THIN);
+                            doc.line(x + LW, y0, x + LW, y0 + h);
+                            if (ci) doc.line(x, y0, x, y0 + h);
+                            L.setText(TEXT, 8.5, 'bold');
+                            const labs = first ? c.label : c.contLabel;
+                            labs.forEach(function (ln, i) { doc.text(ln, x + PADX, y0 + PADT + 0.3 + LLH * 0.74 + i * LLH); });
+                            L.setText(TEXT, 10, 'normal');
+                            const vals = wide ? c.value.slice(from, from + n) : c.value;
+                            vals.forEach(function (ln, i) { doc.text(ln, x + LW + PADX, y0 + PADT + VLH * 0.74 + i * VLH); });
+                        });
+                        L.y += h;
+                        if (wide) from += n;
+                        first = false;
+                    }
+                });
+                closeFrame();
+                this.y += 3.5 + 3.4;
             },
 
             // Image (Mini-Cog clock)
@@ -622,54 +999,54 @@
     // Title page / header
     // ------------------------------------------------------------------
     function drawCoverPage(L, packet) {
+        const doc = L.doc;
         const info = (packet.state && packet.state.info) || {};
         const meta = packet.meta || {};
         const title = meta.title || packetFallbackTitle(packet);
         L.resident = info.res_initials || meta.residentInitials || '';
 
-        L.doc.setFillColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
-        L.doc.rect(0, 0, L.pw, 34, 'F');
-        L.setText([255, 255, 255], 18, 'bold');
-        L.doc.text('Clinical Assessment Packet', L.pw / 2, 16, { align: 'center' });
-        L.setText([255, 255, 255], 11, 'normal');
-        // Up to two lines inside the 34 mm banner; longer titles are cut short
-        const titleLines = L.doc.splitTextToSize(pdfSafe(title), L.cw);
-        L.doc.text(titleLines[0] || '', L.pw / 2, 24, { align: 'center' });
+        // Masthead row: brand word left, document family right, juniper rule
+        const b = 16.6;
+        L.setText(L.ACCENT, 8, 'bold');
+        doc.text('BendBSN', L.m, b);
+        L.setText(L.MUTED, 8, 'normal');
+        doc.text('Clinical Assessment Packet', L.m + L.cw, b, { align: 'right' });
+        doc.setDrawColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
+        doc.setLineWidth(THEME.W_MAST);
+        doc.line(L.m, b + 1.1, L.m + L.cw, b + 1.1);
+        let y = b + 1.1 + 5;
+
+        // Title, then the packet's own title as the subtitle (2 lines max;
+        // longer titles are cut short)
+        L.setText(L.TEXT, 15, 'bold');
+        doc.text('Clinical Assessment Packet', L.m, y + 4);
+        y += 4;
+        L.setText(L.MUTED, 9.5, 'normal');
+        const titleLines = doc.splitTextToSize(pdfSafe(title), L.cw);
+        y += 1 + 3.4;
+        doc.text(titleLines[0] || '', L.m, y);
         if (titleLines[1]) {
-            L.doc.text(titleLines[1] + (titleLines.length > 2 ? '...' : ''), L.pw / 2, 29.5, { align: 'center' });
+            let second = titleLines[1];
+            if (titleLines.length > 2) {
+                while (second.length > 1 && doc.getTextWidth(second + '...') > L.cw) second = second.slice(0, -1);
+                second += '...';
+            }
+            y += 4.2;
+            doc.text(second, L.m, y);
         }
+        L.y = y + 3.5 + 1;
 
-        L.y = 40;
-
-        // Info box — sized to its rows. They are measured first because the
-        // filled box has to be drawn before the text (it would cover it after).
-        const coverRows = [
-            ['Student', info.student_name || ''],
-            ['Date', info.date || meta.date || ''],
-            ['Course', info.course || meta.course || ''],
-            ['Site', info.site || meta.site || ''],
-            ['Instructor', info.instructor || ''],
-            [PersonCap() + ' Initials', info.res_initials || meta.residentInitials || '']
-        ];
-        const COVER_INSET = 4; // keeps the text off the box's left border
-        let rowsH = 0;
-        coverRows.forEach(function (r) {
-            if (!r[1] && r[1] !== 0) return;
-            L.setText(L.MUTED, 9, 'bold');
-            const lw = L.doc.getTextWidth(pdfSafe(r[0]) + ':');
-            L.setText(L.TEXT, 9, 'normal');
-            const n = L.doc.splitTextToSize(pdfSafe(r[1]), L.cw - COVER_INSET - lw - 4).length || 1;
-            rowsH += 5 + (n - 1) * 4; // same advance as inlineKv
-        });
-        const boxH = Math.max(30, rowsH + 6);
-        L.doc.setFillColor(248, 250, 252);
-        L.doc.setDrawColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
-        L.doc.setLineWidth(0.3);
-        L.doc.roundedRect(L.m, L.y, L.cw, boxH, 2, 2, 'FD');
-        const startY = L.y;
-        L.y += 6;
-        coverRows.forEach(function (r) { L.inlineKv(r[0], r[1], COVER_INSET); });
-        L.y = startY + boxH + 4;
+        // Field grid, 3 x 2. These cells print even when empty: the packet
+        // has these fields.
+        const courseSite = dotJoin([info.course || meta.course || '', info.site || meta.site || '']);
+        L.fieldGrid([
+            [{ label: 'Student', value: info.student_name || '', bold: true },
+             { label: 'Date', value: fmtDate(info.date || meta.date || '') },
+             { label: 'Course / Site', value: courseSite }],
+            [{ label: 'Instructor', value: info.instructor || '' },
+             { label: PersonCap() + ' initials', value: info.res_initials || meta.residentInitials || '', span: 2 }]
+        ], 3);
+        L.y += 3;
     }
 
     function packetFallbackTitle(p) {
@@ -701,24 +1078,23 @@
         // packet's meta), so there they print here, as the cover box would.
         const full = !!(ctx && ctx.profile);
         const meta = (ctx && ctx.meta) || {};
+        // A band, then kv grids (empty fields are left out, as before)
         L.h1('Patient Info');
+        const top = [];
         if (full) {
-            L.inlineKv('Student', s.student_name);
-            L.inlineKv('Date', s.date || meta.date);
-            L.inlineKv('Course', s.course || meta.course);
-            L.inlineKv('Site', s.site || meta.site);
-            L.inlineKv('Instructor', s.instructor);
+            top.push(['Student', s.student_name], ['Date', fmtDate(s.date || meta.date)], ['Course', s.course || meta.course],
+                ['Site', s.site || meta.site], ['Instructor', s.instructor]);
         }
-        L.inlineKv('Shift', s.shift);
-        L.spacer(4);
+        top.push(['Shift', s.shift]);
+        L.kvGrid(top);
+        L.spacer(1);
         L.h3(PersonCap());
-        if (full) L.inlineKv('Initials', s.res_initials || meta.residentInitials);
-        L.inlineKv('Age', s.res_age);
-        L.inlineKv('Sex', sexText(s.sex));
-        L.inlineKv('DOB', s.res_dob);
-        L.inlineKv('Room', s.res_room);
-        L.inlineKv('Attending Physician', s.res_physician);
-        L.inlineKv('Primary Diagnosis', s.res_dx);
+        L.y += 1.5;
+        const who = [];
+        if (full) who.push(['Initials', s.res_initials || meta.residentInitials]);
+        who.push(['Age', s.res_age], ['Sex', sexText(s.sex)], ['DOB', fmtDate(s.res_dob)], ['Room', s.res_room],
+            ['Attending Physician', s.res_physician], ['Primary Diagnosis', s.res_dx]);
+        L.kvGrid(who);
     };
 
     // TABLE 1 / TABLE 2 — all 12 rows as a 3-column grid, blanks included.
@@ -761,7 +1137,7 @@
         const headers = COLS.map(function (c) { return c.title; });
         const captions = COLS.map(function (c) { return c.caption; });
         // Nursing Implications gets the most room (patient-specific detail)
-        L.table(headers, tableRows, scaleRow([30, 15, 28, 27, 29, 40], L.cw), { subHeaders: captions, minRowH: 12 });
+        L.table(headers, tableRows, scaleRow([30, 15, 28, 27, 29, 40], L.cw), { subHeaders: captions, minRowH: 12, vrules: true });
     };
 
     function scaleRow(widths, cw) {
@@ -769,12 +1145,13 @@
         return widths.map(function (w) { return w * cw / sum; });
     }
 
-    // Date input values (YYYY-MM-DD) print as M/D/YYYY, or M/D/YY for the
-    // narrow Braden columns; anything else prints as typed.
+    // Date input values (YYYY-MM-DD) print as MM/DD/YYYY, or M/D/YY for the
+    // narrow Braden columns (a 4-digit year does not fit there); anything
+    // else prints as typed.
     function pdfDate(v, short) {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v == null ? '' : v));
         if (!m) return String(v == null ? '' : v);
-        return (+m[2]) + '/' + (+m[3]) + '/' + (short ? m[1].slice(2) : m[1]);
+        return short ? (+m[2]) + '/' + (+m[3]) + '/' + m[1].slice(2) : m[2] + '/' + m[3] + '/' + m[1];
     }
     function personText(t) { return PERSON === 'patient' ? t : String(t).replace(/\bpatient\b/g, PERSON); }
 
@@ -812,7 +1189,7 @@
         rows.push([M.SIGNATURE, '', ''].concat(cols.map(function (col) { return col.signature || ''; })));
         L.table(['Variables', '', 'Score'].concat(M.COLS.map(function (c) { return c.label; })), rows,
             scaleRow([26, 44, 12, 32, 32, 32], L.cw),
-            { subHeaders: ['Date', '', ''].concat(cols.map(function (col) { return pdfDate(col.date); })), boldCols: [0] });
+            { subHeaders: ['Date', '', ''].concat(cols.map(function (col) { return pdfDate(col.date); })), boldCols: [0], vrules: true });
         L.spacer(2);
         L.para(M.HOWTO, { size: 9 });
         L.table(['Morse Fall Score', ''], M.BANDS.map(function (b) { return [b.label, b.range]; }), [40, 32], { boldCols: [0] });
@@ -847,7 +1224,7 @@
         L.table(['RISK FACTOR', 'SCORE/DESCRIPTION', '', '', ''].concat(B.COLS.map(function (c) { return c.num; })), rows,
             scaleRow([26, 41, 41, 41, 41, 15, 15, 15, 15], L.cw),
             { subHeaders: ['DATE OF ASSESS', '', '', '', ''].concat(cols.map(function (col) { return pdfDate(col.date, true); })),
-              fontSize: 7.5, minRowH: 10 });
+              fontSize: 7.5, minRowH: 10, vrules: true });
         // Band per assessment (not on the paper form, which leaves it to the grader)
         L.spacer(2);
         L.para(B.COLS.map(function (c, i) {
@@ -857,7 +1234,7 @@
         L.table(['ASSESS', 'DATE', B.EVALUATOR.toUpperCase(), 'ASSESS.', 'DATE', B.EVALUATOR.toUpperCase()], [
             ['1', pdfDate(cols[0].date), cols[0].evaluator, '3', pdfDate(cols[2].date), cols[2].evaluator],
             ['2', pdfDate(cols[1].date), cols[1].evaluator, '4', pdfDate(cols[3].date), cols[3].evaluator]
-        ], scaleRow([18, 24, 80, 18, 24, 80], L.cw), { minRowH: 9 });
+        ], scaleRow([18, 24, 80, 18, 24, 80], L.cw), { minRowH: 9, vrules: true });
         L.para(B.COPYRIGHT, { size: 7.5, style: 'italic', color: L.MUTED });
     };
     R_PDF.braden.orientation = 'landscape';
@@ -888,8 +1265,8 @@
             L.para('(no clock drawing attached — draw the clock in the space below)', { size: 8, color: L.MUTED, style: 'italic' });
             L.pageBreakIfNeeded(74);
             const bx = (L.pw - 70) / 2;
-            L.doc.setDrawColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
-            L.doc.setLineWidth(0.2);
+            L.doc.setDrawColor(L.LINE[0], L.LINE[1], L.LINE[2]);
+            L.doc.setLineWidth(THEME.W_THIN);
             L.doc.rect(bx, L.y, 70, 70, 'S');
             L.doc.setLineWidth(0.3);
             L.doc.circle(bx + 35, L.y + 35, 30, 'S');
@@ -1105,6 +1482,8 @@
         doc.setDrawColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
         doc.setLineWidth(0.25);
         B.VIEWS.forEach(function (v) {
+            doc.setDrawColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
+            doc.setLineWidth(0.25);
             const o = pos[v.key];
             if (!o) return;
             function X(px) { return o.x + px * o.s; }
@@ -1125,7 +1504,7 @@
                     doc.lines(segs, X(sh.p[0][0]), Y(sh.p[0][1]), [1, 1], 'S', !!sh.closed);
                 }
             });
-            L.setText(L.MUTED, 7, 'normal');
+            L.setText(L.MUTED, 7.5, 'normal');
             doc.text(pdfSafe(v.label), X(v.w / 2), Y(v.h) + 3.5, { align: 'center' });
             if (v.sides) {
                 doc.text(v.sides[0], X(0), Y(62));
@@ -1138,7 +1517,7 @@
             const o = pos[m.view];
             if (!v || !o || m.x == null || m.y == null) return; // listed only, not placed
             const mx = o.x + m.x * v.w * o.s, my = o.y + m.y * v.h * o.s;
-            doc.setFillColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
+            doc.setFillColor(L.TEXT[0], L.TEXT[1], L.TEXT[2]);
             doc.setDrawColor(255, 255, 255);
             doc.setLineWidth(0.2);
             doc.circle(mx, my, 1.9, 'FD');
@@ -1167,8 +1546,8 @@
         function put(t, tx, ty, opt) { if (draw && !quiet) doc.text(pdfSafe(t), tx, ty, opt); }
         function blank(x1, x2, base) {
             if (!draw || quiet || x2 - x1 < 2) return;
-            doc.setDrawColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
-            doc.setLineWidth(0.2);
+            doc.setDrawColor(L.LINE[0], L.LINE[1], L.LINE[2]);
+            doc.setLineWidth(THEME.W_THIN);
             doc.line(x1, base + 0.8, x2, base + 0.8);
         }
         // Label + value (wrapped) or a blank line. breakable = may page-break
@@ -1197,7 +1576,8 @@
             }
             y += 0.7;
         }
-        // Label then the options as [x]/[ ] tokens, wrapping; ticked ones bold.
+        // Label then the options, each a drawn checkbox (spec 9) and its
+        // text, wrapping; ticked ones bold. Measured as the '[x] ' token.
         function checksItem(it, xL, wL) {
             const v = vals[it.id];
             font('bold');
@@ -1210,10 +1590,14 @@
             it.opts.forEach(function (o) {
                 const on = it.single ? v === o.key : !!(v && v[o.key]);
                 const tok = L.cb(on) + ' ' + o.label;
-                font(on ? 'bold' : 'normal', on ? L.ACCENT : L.TEXT);
+                font(on ? 'bold' : 'normal', L.TEXT);
                 const t = tw(tok);
                 if (cx > start && cx + t > xL + wL) { y += H2T_LH; room(H2T_LH); cx = start; }
-                put(tok, cx, y + H2T_BASE);
+                if (draw && !quiet) {
+                    const bw = tw(L.cb(on) + ' ');
+                    L.checkbox(cx, y + H2T_BASE, on, H2T_FS);
+                    put(o.label, cx + bw, y + H2T_BASE);
+                }
                 cx += t + 3.5;
             });
             y += H2T_LH + 0.7;
@@ -1331,11 +1715,11 @@
 
         // Region heading
         room(9);
-        L.setText(L.ACCENT, 10.5, 'bold');
+        L.setText(L.TEXT, 10, 'bold');
         put(region.title, x, y + 3.6);
         if (draw) {
             doc.setDrawColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
-            doc.setLineWidth(0.3);
+            doc.setLineWidth(THEME.W_HEAVY);
             doc.line(x, y + 5.2, x + w, y + 5.2);
         }
         y += 7.5;
@@ -1407,7 +1791,7 @@
             : sc.label + (sc.cls === 'high' ? '\n(Get Up & Go not scored)' : '');
         rows.push([H.HIGH, '', 'Total Score', total]);
         L.table(['Risk Factor', 'Findings', 'Points', 'Score'], rows, scaleRow([46, 88, 16, 30], L.cw),
-            { groupRows: [groupAt], boldCols: [0], minRowH: 9 }); L.para('Hendrich II Fall Risk Model™ © AHI of Indiana, Inc. All rights reserved.', { size: 7.5, style: 'italic', color: L.MUTED });
+            { groupRows: [groupAt], boldCols: [0], minRowH: 9, vrules: true }); L.para('Hendrich II Fall Risk Model™ © AHI of Indiana, Inc. All rights reserved.', { size: 7.5, style: 'italic', color: L.MUTED });
     };
 
     R_PDF.references = function (L, s) {
@@ -1435,8 +1819,8 @@
         const v = CAP.readConceptMap(s);
         L.h1(CM.TITLE);
 
-        const top = L.y;
-        const bottom = L.ph - 13;           // clear of the 'Page N' footer
+        const top = L.y - 2;                // just under the band
+        const bottom = L.ph - 16;           // clear of the footer rule (ph - 13)
         const gx = 12, gy = 9;              // gaps hold the connectors
         const colW = (L.cw - gx * 2) / 3;
         const rowH = (bottom - top - gy * 2) / 3;
@@ -1444,7 +1828,9 @@
         const innerW = colW - pad * 2;
         const LBL = 8.5;                    // label size (pt)
         const LH = function (pt) { return pt * 0.42; };  // line height (mm)
-        const SIZES = [9, 8, 7.5, 7];
+        // One value size for the whole map (spec 11): the largest that lets
+        // every box fit, 9 pt down to a 7.5 pt floor
+        const SIZES = [9, 8.5, 8, 7.5];
 
         function rectOf(b) {
             return { x: L.m + (b.col - 1) * (colW + gx), y: top + (b.row - 1) * (rowH + gy), w: colW, h: rowH };
@@ -1467,11 +1853,11 @@
         function layout(fields, fs) {
             const lines = [];
             fields.forEach(function (f, fi) {
-                doc.setFont('helvetica', 'bold'); doc.setFontSize(LBL);
+                doc.setFont(L.sans, 'bold'); doc.setFontSize(LBL);
                 doc.splitTextToSize(pdfSafe(f.label), innerW).forEach(function (t) {
                     lines.push({ t: t, kind: 'label', fi: fi, h: LH(LBL) });
                 });
-                doc.setFont('helvetica', 'normal'); doc.setFontSize(fs);
+                doc.setFont(L.sans, 'normal'); doc.setFontSize(fs);
                 if (!f.paras.length) { lines.push({ t: '—', kind: 'empty', fi: fi, h: LH(fs) }); }
                 f.paras.forEach(function (p, pi) {
                     const w = doc.splitTextToSize(pdfSafe(p), innerW);
@@ -1491,9 +1877,9 @@
             const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
             return [r.x + hw + dx * t, r.y + hh + dy * t];
         }
-        doc.setDrawColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
-        doc.setFillColor(L.MUTED[0], L.MUTED[1], L.MUTED[2]);
-        doc.setLineWidth(0.35);
+        doc.setDrawColor(L.LINE[0], L.LINE[1], L.LINE[2]);
+        doc.setFillColor(L.LINE[0], L.LINE[1], L.LINE[2]);
+        doc.setLineWidth(THEME.W_HEAVY);
         (CM.CONNECT || []).forEach(function (c) {
             const a = rects[c[0]], b = rects[c[1]];
             if (!a || !b) return;
@@ -1509,18 +1895,23 @@
             }
         });
 
+        // The map's value size: the largest at which every box fits
+        let fs = SIZES[SIZES.length - 1];
+        for (let i = 0; i < SIZES.length; i++) {
+            const all = CM.BOXES.every(function (b) {
+                return heightOf(layout(contentOf(b), SIZES[i])) <= rects[b.id].h - pad * 2;
+            });
+            if (all) { fs = SIZES[i]; break; }
+        }
+
         // Boxes
         const overflow = [];   // { label, text } printed on the next page
         CM.BOXES.forEach(function (b) {
             const r = rects[b.id];
             const fields = contentOf(b);
             const room = r.h - pad * 2;
-            let fs = SIZES[SIZES.length - 1];
-            let lines = null;
-            for (let i = 0; i < SIZES.length; i++) {
-                const ls = layout(fields, SIZES[i]);
-                if (heightOf(ls) <= room) { fs = SIZES[i]; lines = ls; break; }
-            }
+            let lines = layout(fields, fs);
+            if (heightOf(lines) > room) lines = null;
             let cut = -1;
             if (!lines) {
                 lines = layout(fields, fs);
@@ -1535,28 +1926,29 @@
                 if (cut < 0) cut = lines.length;
             }
 
+            // 1 pt ink boxes on white; the centre box 2 pt juniper on sage
             doc.setFillColor(255, 255, 255);
             if (b.center) {
-                doc.setFillColor(241, 245, 249);
+                doc.setFillColor(L.BAND[0], L.BAND[1], L.BAND[2]);
                 doc.setDrawColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
-                doc.setLineWidth(0.6);
+                doc.setLineWidth(0.7);
             } else {
                 doc.setDrawColor(L.TEXT[0], L.TEXT[1], L.TEXT[2]);
-                doc.setLineWidth(0.3);
+                doc.setLineWidth(THEME.W_HEAVY);
             }
-            doc.roundedRect(r.x, r.y, r.w, r.h, 2, 2, 'FD');
+            doc.rect(r.x, r.y, r.w, r.h, 'FD');
 
             const shown = cut >= 0 ? lines.slice(0, cut) : lines;
             let y = r.y + pad;
             shown.forEach(function (ln) {
-                if (ln.kind === 'label') L.setText(b.center ? L.ACCENT : L.TEXT, LBL, 'bold');
+                if (ln.kind === 'label') L.setText(L.TEXT, LBL, 'bold');
                 else if (ln.kind === 'empty') L.setText(L.MUTED, fs, 'normal');
                 else L.setText(L.TEXT, fs, 'normal');
                 if (ln.t) doc.text(ln.t, r.x + pad, y + ln.h * 0.78);
                 y += ln.h;
             });
             if (cut >= 0) {
-                L.setText(L.MUTED, 7, 'italic');
+                L.setText(L.MUTED, 7.5, 'italic');
                 doc.text('(continued on next page)', r.x + r.w - pad, r.y + r.h - pad + 0.2, { align: 'right' });
                 // Rebuild the rest of each field's text from its remaining lines
                 const rest = lines.slice(cut);
@@ -1579,6 +1971,7 @@
 
         // Continuation page(s), same orientation as the map
         if (overflow.length) {
+            L.curBand = null;
             L.addPage();
             L.h1(CM.TITLE + ' (continued)');
             overflow.forEach(function (o) {
@@ -1594,6 +1987,7 @@
             return pKeys.some(function (k) { return String(p[k] || '').trim() !== ''; });
         });
         if (problems.length) {
+            L.curBand = null;
             L.addPage('portrait');
             L.h1(CM.DETAIL_TITLE);
             problems.forEach(function (p, i) {
@@ -1680,7 +2074,7 @@
         L.scoreBox(answered ? total : '—', 'Total ' + opts.title.split(' ')[0] + ' Score', answered ? opts.severityFn(total).label : 'Not scored');
         if (opts.footnote) {
             L.spacer(2);
-            L.setText([180, 30, 30], 8, 'bold');
+            L.setText(L.TEXT, 8.5, 'bold');
             L.doc.text(pdfSafe(opts.footnote), L.m, L.y);
             L.y += 5;
         }
@@ -1892,7 +2286,7 @@
             }
         });
         L.table(['Lab'].concat(COLS.map(function (c) { return c.title; })), out,
-            scaleRow([30, 30, 24, 28, 68], L.cw), { groupRows: groupRows, boldCols: [0], minRowH: 8 });
+            scaleRow([30, 30, 24, 28, 68], L.cw), { groupRows: groupRows, boldCols: [0], minRowH: 8, vrules: true });
         if (flagged) {
             L.spacer(1);
             L.para('(H) / (L): the result is above / below the Normal Values entered in the same row.', { size: 8, color: L.MUTED, style: 'italic' });
@@ -2091,16 +2485,16 @@
         // One line if it fits at 12–15 pt, else wrapped at 15
         const title = pdfSafe(profile.code + ' ' + profile.name + ' — ' + profile.assignment);
         let tsize = 15;
-        L.setText(L.ACCENT, tsize, 'bold');
-        while (tsize > 12 && doc.getTextWidth(title) > L.cw) L.setText(L.ACCENT, --tsize, 'bold');
-        if (doc.getTextWidth(title) > L.cw) L.setText(L.ACCENT, 15, 'bold');
+        L.setText(L.TEXT, tsize, 'bold');
+        while (tsize > 12 && doc.getTextWidth(title) > L.cw) L.setText(L.TEXT, --tsize, 'bold');
+        if (doc.getTextWidth(title) > L.cw) L.setText(L.TEXT, 15, 'bold');
         doc.splitTextToSize(title, L.cw).forEach(function (ln) {
             doc.text(ln, L.m, y);
             y += 6.5;
         });
         y -= 3.5;
         doc.setDrawColor(L.ACCENT[0], L.ACCENT[1], L.ACCENT[2]);
-        doc.setLineWidth(0.4);
+        doc.setLineWidth(THEME.W_MAST);
         doc.line(L.m, y, L.m + L.cw, y);
         y += 5.5;
         const who = [
@@ -2159,16 +2553,26 @@
         const jsPDF = window.jspdf.jsPDF;
         const doc = new jsPDF({ unit: 'mm', format: PAGE_FORMAT, orientation: 'portrait' });
         PERSON = (CAP && CAP.personWord) ? CAP.personWord(packet.meta) : 'patient';
-        const L = makeLayout(doc);
-        L.deferFooter = true;
+        const sans = useFont(doc);
+        ACTIVE_DOC = doc;
+        const L = makeLayout(doc, sans);
+        L.pageKinds = [];
         const state = packet.state || {};
         const info = state.info || {};
+        const meta = packet.meta || {};
         const student = oneLine(info.student_name);
+        const course = oneLine(info.course || meta.course);
         // Patient Info's sex ('male' | 'female' | ''): which range of a
         // sex-labelled Normal Values text the lab flags read
         const sex = (CAP && typeof CAP.patientSex === 'function') ? CAP.patientSex(info) : '';
-        // Form-page header: the student and the assignment, no patient code
-        L.headerText = (student ? student + ' — ' : '') + profile.code + ' ' + profile.assignment;
+        // Form-page running header: the assignment | student · course. Never
+        // the patient code on the turned-in assignment.
+        L.headLeft = dotJoin(['Clinical Assessment Packet', profile.code + ' ' + profile.assignment]);
+        L.headRight = dotJoin([student, course]);
+        L.footLeft = dotJoin(['Clinical Assessment Packet', student, fmtDate(oneLine(info.date || meta.date))]);
+        doc.setProperties({ title: 'Clinical Assessment Packet - ' + profile.code + ' ' + profile.assignment, subject: 'Clinical Assessment Packet',
+            author: student, creator: 'BendBSN' });
+        if (doc.setLanguage) doc.setLanguage('en-US');
         const plan = CAP.buildPrintPlan(packet, profile);
 
         let flow = null;          // what the current page holds: 'essay' | 'form' | 'page'
@@ -2197,9 +2601,12 @@
             orient = orient === 'landscape' ? 'landscape' : 'portrait';
             if (kind === 'essay') L.box(ESSAY_MARGIN, ESSAY_MARGIN, ESSAY_MARGIN);
             else L.box(18, 18, 18);
-            L.headerStyle = kind === 'form' ? 'plain' : 'none';
+            L.headerStyle = kind === 'form' ? 'running' : 'none';
+            L.pageKind = kind;
+            L.curBand = null;
             if (fresh && orient === 'portrait') {
                 L.orientation = 'portrait';
+                L.pageKinds[L.pageNum] = kind;
                 L.drawHeader();
             } else {
                 if (fresh) dropFirst = true;
@@ -2289,17 +2696,24 @@
 
         if (dropFirst) {
             doc.deletePage(1);
+            L.pageKinds.splice(1, 1);
             Object.keys(pages).forEach(function (k) { pages[k].first -= 1; pages[k].last -= 1; });
         }
         if (rubricAt) fillRubricPages(L, profile, rubricAt, pages);
-        // "Page i of n", centred on each page's own width (landscape too)
+        // Footer with "Page i of n" on every page. The Times essay pages keep
+        // their plain centred page number (they are the instructor's
+        // template, untouched).
         const n = doc.getNumberOfPages();
         for (let i = 1; i <= n; i++) {
             doc.setPage(i);
-            const w = doc.internal.pageSize.getWidth();
-            const h = doc.internal.pageSize.getHeight();
-            L.setText(L.MUTED, 8, 'normal');
-            doc.text('Page ' + i + ' of ' + n, w / 2, h - 8, { align: 'center' });
+            if (L.pageKinds[i] === 'essay') {
+                const w = doc.internal.pageSize.getWidth();
+                const h = doc.internal.pageSize.getHeight();
+                L.setText(L.MUTED, 8, 'normal', 'helvetica');
+                doc.text('Page ' + i + ' of ' + n, w / 2, h - 8, { align: 'center' });
+            } else {
+                L.footer(i, n);
+            }
         }
         doc.save(CAP.profileFileName(profile, info) + '.pdf');
     }
@@ -2307,18 +2721,45 @@
     // ------------------------------------------------------------------
     // Main generate()
     // ------------------------------------------------------------------
+    // generate(packet) -> Promise, resolved once the PDF is saved. The Noto
+    // Sans font is fetched on the first export (4 s cap, then Helvetica);
+    // after that the PDF is built synchronously inside the call.
     function generate(packet) {
         if (!window.jspdf || !window.jspdf.jsPDF) {
             throw new Error('jsPDF not loaded — editor must lazy-load it before calling CAP_PDF.generate()');
         }
+        function run() {
+            try { build(packet); } finally { ACTIVE_DOC = null; }
+        }
+        if (pdfFontData) return new Promise(function (resolve) { run(); resolve(); });
+        return loadFont().then(run, function (e) {
+            console.warn('[CAP PDF] font not loaded, using Helvetica:', e && e.message);
+            run();
+        });
+    }
+
+    function build(packet) {
         // A course-profile packet (meta.profile) prints in its own order and
-        // style; everything below is the standard packet, unchanged.
+        // style; everything below is the standard packet.
         const profile = (CAP && typeof CAP.profileFor === 'function') ? CAP.profileFor(packet && packet.meta) : null;
         if (profile) return generateProfile(packet, profile);
         const jsPDF = window.jspdf.jsPDF;
         const doc = new jsPDF({ unit: 'mm', format: PAGE_FORMAT, orientation: 'portrait' });
         PERSON = (CAP && CAP.personWord) ? CAP.personWord(packet.meta) : 'patient';
-        const L = makeLayout(doc);
+        const sans = useFont(doc);
+        ACTIVE_DOC = doc;
+        const L = makeLayout(doc, sans);
+        {
+            const info0 = (packet.state && packet.state.info) || {};
+            const meta0 = packet.meta || {};
+            const student0 = String(info0.student_name || '').trim();
+            L.headLeft = dotJoin(['Clinical Assessment Packet', info0.res_initials || meta0.residentInitials || '']);
+            L.headRight = dotJoin([student0, info0.course || meta0.course || '']);
+            L.footLeft = dotJoin(['Clinical Assessment Packet', student0, fmtDate(info0.date || meta0.date || '')]);
+            doc.setProperties({ title: 'Clinical Assessment Packet - ' + (meta0.title || packetFallbackTitle(packet)),
+                subject: 'Clinical Assessment Packet', author: student0, creator: 'BendBSN' });
+            if (doc.setLanguage) doc.setLanguage('en-US');
+        }
 
         drawCoverPage(L, packet);
 
@@ -2358,6 +2799,7 @@
             // Start each module on a new page for clean section breaks; a
             // landscape module always gets a fresh (landscape) page.
             const orient = orientationFor(modId);
+            L.curBand = null;
             if (orient === 'landscape' || L.orientation !== 'portrait' || i > 0 || L.y > 90) L.addPage(orient);
             try {
                 renderer(L, modState);
@@ -2367,7 +2809,12 @@
             }
         }
 
-        L.addFooter();
+        // Footer with "Page i of n" on every page (the count is known now)
+        const n = doc.getNumberOfPages();
+        for (let p = 1; p <= n; p++) {
+            doc.setPage(p);
+            L.footer(p, n);
+        }
 
         // Filename — CAP_{Initials}_{Date}_{LastName}.pdf
         const info = (packet.state && packet.state.info) || {};
@@ -2391,5 +2838,6 @@
         return String(s || '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'x';
     }
 
-    window.CAP_PDF = { generate: generate };
+    // loadFont: optional warm-up (the editor or a test can call it first)
+    window.CAP_PDF = { generate: generate, loadFont: loadFont };
 })();
