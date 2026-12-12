@@ -1,6 +1,6 @@
 // BendBSN Service Worker
 // Version-based cache name for proper cache invalidation
-const CACHE_VERSION = 'v257';
+const CACHE_VERSION = 'v258';
 const CACHE_NAME = `bendbsn-${CACHE_VERSION}`;
 
 // Development mode - set to true to bypass all caching
@@ -34,6 +34,7 @@ const OFFLINE_URLS = [
     '/shared/header.js',
     '/shared/rich-textarea.css',
     '/shared/rich-textarea.js',
+    '/shared/export-kit.js',
     '/shared/smart-phrases.js',
     '/shared/affirmations.js',
     '/shared/fonts/bricolage-grotesque-v1-latin.woff2',

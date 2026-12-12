@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://script.google.com https://script.googleusercontent.com https://*.firebaseio.com https://*.googleapis.com https://en.wikipedia.org https://rxnav.nlm.nih.gov wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com; connect-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://en.wikipedia.org https://rxnav.nlm.nih.gov wss://*.firebaseio.com; img-src 'self' data: blob: https:;">
     <script>if(location.protocol !== 'https:' && location.hostname !== 'localhost'){location.replace('https:' + location.href.substring(location.protocol.length));}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
@@ -5389,7 +5389,8 @@
         const exportLibraries = {
             jspdf: { url: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', loaded: false },
             docx: { url: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js', loaded: false },
-            filesaver: { url: 'https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js', loaded: false }
+            filesaver: { url: 'https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js', loaded: false },
+            kit: { url: '/shared/export-kit.js', loaded: false }
         };
 
         function loadExportLibrary(name) {
@@ -10248,8 +10249,8 @@
                     const day = parseInt(parts[1], 10);
                     const year = parseInt(parts[2], 10);
                     if (!isNaN(month) && !isNaN(day) && !isNaN(year)) {
-                        // Format for display: M/D/YY
-                        noteDate = `${month}/${day}/${String(year).slice(-2)}`;
+                        // Format for display: MM/DD/YYYY
+                        noteDate = `${String(month).padStart(2,'0')}/${String(day).padStart(2,'0')}/${year < 100 ? 2000 + year : year}`;
                         // Format for filename: YYYY-MM-DD (sorts by date, no slashes)
                         noteDateForFilename = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
                     }
@@ -10258,7 +10259,7 @@
             // Fallback to current date if empty or invalid
             if (noteDate === 'N/A') {
                 const now = new Date();
-                noteDate = now.toLocaleDateString('en-US', {month:'numeric',day:'numeric',year:'2-digit'});
+                noteDate = `${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}/${now.getFullYear()}`;
                 noteDateForFilename = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
             }
 
@@ -10275,12 +10276,14 @@
             const noteTime = noteTimeDisplay.replace(':', '');
             // Filename stem: YYYY-MM-DD_HHMM_TYPE_Patient_LastName, built from the
             // raw inputs (not the 'N/A' display fallbacks) and made filename-safe.
-            const safe = v => String(v || '').replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+            // Accents are transliterated (José -> Jose) before other characters become '-'
+            const safe = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^A-Za-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
             const rawPatient = ((document.getElementById('patientId') || {}).value || '').trim();
             const lastName = safe(rawName.split('@')[0].split(/\s+/).pop()) || 'Student';
             const typeTag = exportNoteLabel() === 'Shift Assessment' ? 'SHIFT' : safe(currentNoteType).toUpperCase();
             const fileStem = [noteDateForFilename, safe(noteTime), typeTag,
-                safe(rawPatient).slice(0, 24) || 'Pt', lastName].filter(Boolean).join('_');
+                safe(rawPatient).slice(0, 24) || 'Pt', lastName].filter(Boolean).join('_').slice(0, 80);
             return {
                 nurseName: nurseName,
                 fileStem: fileStem,
@@ -10419,11 +10422,14 @@
             const d = getFormData();
             const nc = getNoteContent();
             const out = [];
+            const signer = [d.nurseName !== 'N/A' ? d.nurseName : '', d.credentials].filter(Boolean).join(', ');
+            // Header lines in the PDF grid's order
             out.push(`Note Type: ${exportNoteLabel()}`);
-            out.push(`Nurse: ${d.nurseName}` + (d.credentials ? ', ' + d.credentials : ''));
-            out.push(`Date/Time: ${d.noteDate} @ ${d.noteTime}`);
+            out.push(`Patient: ${d.patientId}`);
+            if (d.patientDemo) out.push(`Age/Sex: ${d.patientDemo}`);
             if (d.unit) out.push(`Unit: ${d.unit}`);
-            out.push(`Patient: ${d.patientId}` + (d.patientDemo ? ` (${d.patientDemo})` : ''));
+            out.push(`Date/Time: ${d.noteDate} ${d.noteTime}`);
+            if (signer) out.push(`Documented by: ${signer}`);
             out.push('');
             if (selectedDiagnoses.length > 0) {
                 out.push('Nursing Dx: ' + selectedDiagnoses.join('; '));
@@ -10450,6 +10456,7 @@
                 out.push(body);
                 out.push('');
             });
+            if (signer) out.push(`Signed: ${signer} \u00B7 ${d.noteDate} ${d.noteTime}`);
             return out.join('\n').trim();
         }
 
@@ -10511,13 +10518,123 @@
                 .replace(RN_PDF_MAP_RE, ch => RN_PDF_CHAR_MAP[ch])
                 .replace(RN_PDF_UNSUPPORTED_RE, '?');
         }
-        function pdfSafeDoc(doc) {
+        // With the embedded Noto Sans subset (shared/fonts/pdf/, built by
+        // scripts/subset-pdf-font.py) >= -> delta and friends print as real symbols;
+        // only what the subset lacks is mapped. The ranges match the subset's cmap.
+        const RN_PDF_NOTO_MAP = { '\u26A0': '!', '\u2713': 'OK', '\u2714': 'OK', '\u2717': 'X', '\u2718': 'X', '\uFE0F': '', '\u200B': '' };
+        const RN_PDF_NOTO_MAP_RE = /[\u26A0\u2713\u2714\u2717\u2718\uFE0F\u200B]/g;
+        const RN_PDF_NOTO_UNSUPPORTED_RE = /[^\u0000-\u017F\u0192\u02C6\u02C7\u02D8-\u02DD\u0391-\u03A1\u03A3-\u03C9\u2010-\u2027\u2030-\u203A\u2070\u2071\u2074-\u208E\u2090-\u209C\u20AC\u2116\u2122\u2150-\u215F\u2190-\u2194\u2197\u2198\u21D2\u2212\u2248\u2260\u2264\u2265]/gu;
+        function rnPdfSafeNoto(s) {
+            if (s == null) return '';
+            if (Array.isArray(s)) return s.map(rnPdfSafeNoto);
+            // a control character makes jsPDF drop the rest of the string: tab -> space, others removed
+            return String(s)
+                .replace(/\t/g, ' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+                .replace(RN_PDF_NOTO_MAP_RE, ch => RN_PDF_NOTO_MAP[ch])
+                .replace(RN_PDF_NOTO_UNSUPPORTED_RE, '?');
+        }
+        function pdfSafeDoc(doc, noto) {
+            const safe = noto ? rnPdfSafeNoto : rnPdfSafe;
             const text = doc.text.bind(doc);
-            doc.text = (t, ...rest) => text(rnPdfSafe(t), ...rest);
+            doc.text = (t, ...rest) => text(safe(t), ...rest);
             const split = doc.splitTextToSize.bind(doc);
-            doc.splitTextToSize = (t, ...rest) => split(rnPdfSafe(t), ...rest);
+            doc.splitTextToSize = (t, ...rest) => split(safe(t), ...rest);
             const width = doc.getTextWidth.bind(doc);
-            doc.getTextWidth = (t, ...rest) => width(rnPdfSafe(t), ...rest);
+            doc.getTextWidth = (t, ...rest) => width(safe(t), ...rest);
+        }
+        // Noto Sans for the PDF, fetched once per page (cached by the service worker).
+        // If it can't load in 4 s the export goes ahead in Helvetica with the old mapping.
+        const RN_PDF_FONT_FILES = [['normal', 'Regular'], ['bold', 'Bold'], ['italic', 'Italic'], ['bolditalic', 'BoldItalic']];
+        let rnPdfFontData = null, rnPdfFontLoading = null;
+        function loadPdfFont() {
+            if (rnPdfFontData) return Promise.resolve(rnPdfFontData);
+            if (!rnPdfFontLoading) {
+                const toB64 = buf => {
+                    const b = new Uint8Array(buf); let out = '';
+                    for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+                    return btoa(out);
+                };
+                rnPdfFontLoading = Promise.all(RN_PDF_FONT_FILES.map(([style, f]) =>
+                    fetch('/shared/fonts/pdf/NotoSans-' + f + '.ttf')
+                        .then(r => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); })
+                        .then(buf => [style, f, toB64(buf)])))
+                    .then(list => (rnPdfFontData = list))
+                    .catch(e => { rnPdfFontLoading = null; throw e; });
+            }
+            let timer;
+            const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('font timeout')), 4000); });
+            return Promise.race([rnPdfFontLoading, timeout]).finally(() => clearTimeout(timer));
+        }
+        function usePdfFont(doc, list) {
+            list.forEach(([style, f, b64]) => {
+                const file = 'NotoSans-' + f + '.ttf';
+                doc.addFileToVFS(file, b64);
+                doc.addFont(file, 'NotoSans', style);
+            });
+        }
+
+        // ── Shared export model (PDF, Word): one source for the header block,
+        // the quick-entry tables, Focus, sections and the footer text. ──
+        // Vital Signs: split each saved display ("VS: BP 120/80 | HR 72 | ...")
+        // into columns. The cell text is the part after its label, unchanged.
+        const RN_VS_COLS = [['BP', /^BP\s+/], ['HR', /^HR\s+/], ['RR', /^RR\s+/], ['Temp', /^T(?:emp)?\s+/],
+            ['SpO2', /^(?:O2|SpO2)\s+/], ['Pain', /^Pain\s+/], ['Wt', /^Wt\s+/], ['Ht', /^Ht\s+/]];
+        function rnVitalsTable(entries) {
+            const parsed = entries.map(e => {
+                const s = String(e.display || '').replace(/^VS:\s*/, '');
+                const cells = {}; let other = [], known = 0;
+                s.split(' | ').forEach(part => {
+                    const p = part.trim(); if (!p) return;
+                    const hit = RN_VS_COLS.find(([, re]) => re.test(p));
+                    if (hit && cells[hit[0]] == null) { cells[hit[0]] = p.replace(hit[1], ''); known++; }
+                    else other.push(p);
+                });
+                if (other.length) cells.Other = other.join('; ');
+                return { time: e.time || '', cells, ok: known > 0, raw: String(e.display || '') };
+            });
+            const keys = ['BP', 'HR', 'RR', 'Temp', 'SpO2', 'Pain'];
+            if (parsed.some(r => r.cells.Wt != null)) keys.push('Wt');
+            if (parsed.some(r => r.cells.Ht != null)) keys.push('Ht');
+            if (parsed.some(r => r.cells.Other != null)) keys.push('Other');
+            const rows = parsed.map(r => r.ok ? [r.time].concat(keys.map(k => r.cells[k] || '')) : { first: r.time, span: r.raw });
+            return { keys, rows };
+        }
+        // Medications: Time | Medication | Administration (display minus the leading name)
+        function rnMedRows(entries) {
+            return entries.map(e => {
+                const disp = String(e.display || ''), name = String(e.name || '').trim();
+                if (name && disp.toLowerCase().startsWith(name.toLowerCase())) {
+                    return [e.time || '', disp.slice(0, name.length), disp.slice(name.length).replace(/^[\s,:;-]+/, '')];
+                }
+                return [e.time || '', '', disp];
+            });
+        }
+        function rnExportModel() {
+            const d = getFormData();
+            const nc = getNoteContent();
+            const patient = d.patientId !== 'N/A' ? d.patientId : '';
+            const student = d.nurseName !== 'N/A' ? d.nurseName : '';
+            const signer = [student, d.credentials].filter(Boolean).join(', ');
+            const when = d.noteDate + ' ' + d.noteTime;
+            const label = exportNoteLabel();
+            const blocks = (window.richTextarea && window.richTextarea.parseForExport)
+                ? (html => window.richTextarea.parseForExport(html))
+                : (html => [{ type: 'paragraph', runs: [{ text: String(html || '') }] }]);
+            const plain = html => (window.richTextarea && window.richTextarea.stripToPlain) ? window.richTextarea.stripToPlain(html) : String(html || '');
+            return {
+                d, nc, patient, student, signer, when, label, blocks, plain,
+                title: docTitle(), sub: label,
+                grid: [
+                    { grid: [{ label: 'Patient', value: patient, bold: true }, { label: 'Age / Sex', value: d.patientDemo },
+                        { label: 'Unit', value: d.unit }, { label: 'Date / Time', value: when }] },
+                    { grid: [{ label: 'Documented by', value: signer, span: 4 }] }
+                ],
+                focus: (['dar', 'darp'].includes(currentNoteType) && d.focus) ? d.focus : '',
+                isH2T: currentNoteType === 'h2t',
+                headerLeft: [patient, label, when],
+                headerRight: student,
+                footerLeft: [patient, label, d.noteDate]
+            };
         }
 
         async function generatePDF(btn) {
@@ -10530,380 +10647,90 @@
             }
             if (btn) setButtonLoading(btn, true);
             try {
-                // Lazy load jsPDF library
-                await loadExportLibrary('jspdf');
+                await Promise.all([loadExportLibrary('jspdf'), loadExportLibrary('kit')]);
                 const { jsPDF } = window.jspdf;
-                const doc = new jsPDF();
-                pdfSafeDoc(doc);
-            const pw = doc.internal.pageSize.getWidth();
-            const m = 18;
-            const cw = pw - m*2;
-            // Content stays between PAGE_TOP and PAGE_BOTTOM; the running footer
-            // is drawn at y=290, below PAGE_BOTTOM. Declared up here because the
-            // quick-entry panels and the FOCUS bar check them as well.
-            const PAGE_TOP = 15;
-            const PAGE_BOTTOM = 280;
-            let y = 15;
-            const d = getFormData();
-            const nc = getNoteContent();
+                const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'portrait' });
+                let fontList = null;
+                try { fontList = await loadPdfFont(); usePdfFont(doc, fontList); }
+                catch (fe) { fontList = null; console.warn('PDF font not loaded, using Helvetica:', fe && fe.message); }
+                pdfSafeDoc(doc, !!fontList);
+                const X = window.BsnExport;
+                const md = rnExportModel();
+                const d = md.d;
+                doc.setProperties({ title: md.title + ' - ' + md.label, subject: md.label, author: md.student, creator: 'BendBSN' });
+                if (doc.setLanguage) doc.setLanguage('en-US');
+                const P = X.pdf.create(doc, { font: fontList ? 'NotoSans' : 'helvetica' });
+                const T = X.THEME;
 
-            // Header
-            doc.setFillColor(31, 78, 121);
-            doc.rect(0, 0, pw, 28, 'F');
-            doc.setTextColor(255);
-            doc.setFontSize(18);
-            doc.setFont('helvetica','bold');
-            doc.text(docTitle(), pw/2, 12, {align:'center'});
-            doc.setFontSize(11);
-            doc.setFont('helvetica','normal');
-            doc.text(exportNoteLabel(), pw/2, 22, {align:'center'});
-
-            y = 36;
-            doc.setTextColor(0);
-
-            // Info box. The second column (Date/Time, Unit) starts after the
-            // widest left-column value; if that leaves no room, the second column
-            // drops to its own rows instead of overprinting.
-            const signer = d.nurseName + (d.credentials ? ', ' + d.credentials : '');
-            const patientLine = d.patientDemo ? `${d.patientId} (${d.patientDemo})` : d.patientId;
-            doc.setFontSize(9);
-            doc.setFont('helvetica','normal');
-            const col2 = Math.max(m + 85, Math.max(m + 18 + doc.getTextWidth(signer), m + 22 + doc.getTextWidth(patientLine)) + 6);
-            const dateTimeText = `${d.noteDate} @ ${d.noteTime}`;
-            const stackCol2 = col2 + 23 + doc.getTextWidth(dateTimeText) + 3 > m + cw ||
-                (d.unit && col2 + 13 + 25 > m + cw);
-            // Rows of cells [label, value, labelX, valueX, rightEdge]; long values
-            // wrap inside their cell and the box grows to fit (nothing is cut off).
-            const infoRows = stackCol2
-                ? [[['Nurse:', signer, m + 4, m + 18, m + cw]],
-                   [['Date/Time:', dateTimeText, m + 4, m + 27, m + cw]],
-                   [['Patient:', patientLine, m + 4, m + 22, m + cw]]]
-                    .concat(d.unit ? [[['Unit:', d.unit, m + 4, m + 17, m + cw]]] : [])
-                : [[['Nurse:', signer, m + 4, m + 18, col2], ['Date/Time:', dateTimeText, col2, col2 + 23, m + cw]],
-                   [['Patient:', patientLine, m + 4, m + 22, col2]]
-                    .concat(d.unit ? [['Unit:', d.unit, col2, col2 + 13, m + cw]] : [])];
-            const infoLayout = infoRows.map(row => row.map(([label, value, lx, vx, right]) =>
-                ({ label, lx, vx, lines: doc.splitTextToSize(String(value), Math.max(20, right - vx - 3)) })));
-            const rowHeights = infoLayout.map(row => 8 + (Math.max(...row.map(c => c.lines.length)) - 1) * 4.5);
-            const infoH = rowHeights.reduce((a, b) => a + b, 0) + 8; // 2 rows -> 24, as before
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(31, 78, 121);
-            doc.setLineWidth(0.3);
-            doc.roundedRect(m, y, cw, infoH, 2, 2, 'FD');
-            let rowY = y + 8;
-            infoLayout.forEach((row, ri) => {
-                row.forEach(c => {
-                    doc.setFont('helvetica','bold');
-                    doc.text(c.label, c.lx, rowY);
-                    doc.setFont('helvetica','normal');
-                    c.lines.forEach((ln, li) => doc.text(ln, c.vx, rowY + li * 4.5));
-                });
-                rowY += rowHeights[ri];
-            });
-            y += infoH + 6;
-
-            // NANDA diagnoses
-            if (selectedDiagnoses.length > 0) {
-                doc.setFillColor(240, 249, 255);
-                doc.setDrawColor(31, 78, 121);
-                const dxText = 'Nursing Dx: ' + selectedDiagnoses.join('; ');
-                const dxLines = doc.splitTextToSize(dxText, cw - 8);
-                const dxH = 8 + dxLines.length * 4;
-                doc.roundedRect(m, y, cw, dxH, 2, 2, 'FD');
-                doc.setFontSize(9);
-                doc.setTextColor(31, 78, 121);
-                doc.setFont('helvetica','normal');
-                let dy = y + 6;
-                dxLines.forEach(line => { doc.text(line, m + 4, dy); dy += 4; });
-                y += dxH + 4;
-                doc.setTextColor(0);
-            }
-
-            // Saved quick-entry blocks: one neutral panel style, in the same
-            // order as Copy and Word (getSavedExportBlocks).
-            function drawPanel(title, entries) {
-                if (!entries || !entries.length) return;
-                const lines = doc.splitTextToSize(entries.map(x => `${x.time}: ${x.display}`).join('\n'), cw - 12);
-                const h = 10 + lines.length * 4;
-                // A panel that fits on a page moves whole to the next page, as
-                // before. A taller one is split: each page gets the lines that fit
-                // above PAGE_BOTTOM, under the title marked "(cont.)".
-                if (y + h > PAGE_BOTTOM && h <= PAGE_BOTTOM - PAGE_TOP) { doc.addPage(); y = PAGE_TOP; }
-                let start = 0;
-                while (start < lines.length) {
-                    let n = lines.length - start;
-                    while (n > 0 && y + (10 + n * 4) > PAGE_BOTTOM) n--;
-                    // Under 3 lines of room left here: start the slice on a new page
-                    if (n < 3 && n < lines.length - start) { doc.addPage(); y = PAGE_TOP; continue; }
-                    const ph = 10 + n * 4;
-                    doc.setFillColor(247, 248, 250);
-                    doc.setDrawColor(203, 213, 225);
-                    doc.setLineWidth(0.3);
-                    doc.roundedRect(m, y, cw, ph, 2, 2, 'FD');
-                    doc.setFontSize(9);
-                    doc.setFont('helvetica', 'bold');
-                    doc.setTextColor(31, 78, 121);
-                    doc.text((start ? title + ' (cont.)' : title) + ':', m + 4, y + 6);
-                    doc.setFont('helvetica', 'normal');
-                    doc.setTextColor(0);
-                    let ly = y + 10;
-                    lines.slice(start, start + n).forEach(line => { doc.text(line, m + 4, ly); ly += 4; });
-                    start += n;
-                    if (start < lines.length) { doc.addPage(); y = PAGE_TOP; }
-                    else y += ph + 4;
+                // 1. Header: masthead, title, field grid (+ Nursing Dx kv row)
+                P.masthead('Nursing Documentation');
+                P.title(md.title, md.sub);
+                const head = md.grid.slice();
+                if (selectedDiagnoses.length) {
+                    head.push(selectedDiagnoses.length >= 3
+                        ? { kv: 'Nursing Dx', blocks: [{ type: 'list', ordered: false, items: selectedDiagnoses.map(t => [{ text: t }]) }] }
+                        : { kv: 'Nursing Dx', value: selectedDiagnoses.join('; ') });
                 }
-            }
-            getSavedExportBlocks().forEach(([title, arr]) => drawPanel(title, arr));
+                P.frame(head);
 
-            // Focus: long text wraps inside the bar, which grows to fit; a bar
-            // that would cross PAGE_BOTTOM starts a new page.
-            if (['dar','darp'].includes(currentNoteType) && d.focus) {
-                doc.setFontSize(10);
-                doc.setFont('helvetica','bold');
-                const focusText = 'FOCUS: ' + d.focus;
-                // Text that fits inside the bar stays on one line, exactly as before
-                const focusLines = doc.getTextWidth(focusText) <= cw - 4
-                    ? [focusText]
-                    : doc.splitTextToSize(focusText, cw - 8);
-                const focusH = 10 + (focusLines.length - 1) * 5; // 1 line -> 10, as before
-                if (y + focusH > PAGE_BOTTOM) { doc.addPage(); y = PAGE_TOP; }
-                doc.setFillColor(31, 78, 121);
-                doc.roundedRect(m, y, cw, focusH, 2, 2, 'F');
-                doc.setTextColor(255);
-                focusLines.forEach((ln, i) => doc.text(ln, m + 4, y + 7 + i * 5));
-                y += focusH + 4;
-                doc.setTextColor(0);
-            }
-
-            // Content — section bodies are now rich HTML; render with structure.
-            // PER-RUN renderer: 2-pass approach (layout + paint) lets us preserve
-            // mixed inline formatting (red word in middle of a black paragraph,
-            // bold one word, highlighted phrase, etc.) — the previous
-            // "majority wins" approach lost color entirely. Helpers scoped here.
-            const lineH = 5;
-            const BODY_PT = 10, SECTION_PT = 11.5;
-            function pageBreakIfNeeded() {
-                if (y > PAGE_BOTTOM) { doc.addPage(); y = PAGE_TOP; }
-            }
-            // Convert "#RRGGBB" → [r,g,b] for jsPDF setTextColor / setFillColor.
-            function hexToRgb(hex) {
-                if (!hex || typeof hex !== 'string') return null;
-                const m = hex.match(/^#?([0-9a-f]{6})$/i);
-                if (!m) return null;
-                const n = parseInt(m[1], 16);
-                return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-            }
-            function fontStyleFor(run) {
-                if (run.bold && run.italic) return 'bolditalic';
-                if (run.bold) return 'bold';
-                if (run.italic) return 'italic';
-                return 'normal';
-            }
-            // jsPDF strike — no native support, we draw a line through the text.
-            function drawStrike(x, baselineY, width, fontSize) {
-                doc.setLineWidth(0.35);
-                doc.setDrawColor(60);
-                const sy = baselineY - (fontSize * 0.35 * 0.3528);
-                doc.line(x, sy, x + width, sy);
-            }
-            // Layout pass: convert a flat run list + horizontal bounds into a
-            // list of laid-out atoms { x, y, text, fontStyle, fontSize, color,
-            // highlight, strike, width }. Word-wraps within `width`. Newline
-            // characters in run text trigger a forced line break.
-            // After layout, the caller advances `y` by the number of lines used.
-            function layoutRuns(runs, x0, x, width, fontSize) {
-                const atoms = [];
-                let curX = x;
-                let curY = y;
-                let lineHasContent = false;
-                // Page breaks are decided here, at layout time: a sentinel atom
-                // tells paintAtoms to start a new page, and y restarts at the top.
-                if (curY > PAGE_BOTTOM) { atoms.push({ pageBreak: true }); curY = PAGE_TOP; }
-                function newline() {
-                    curY += lineH;
-                    curX = x;
-                    lineHasContent = false;
-                    if (curY > PAGE_BOTTOM) { atoms.push({ pageBreak: true }); curY = PAGE_TOP; }
-                }
-                runs.forEach(function (run) {
-                    if (!run.text) return;
-                    const fs = fontStyleFor(run);
-                    doc.setFont('helvetica', fs);
-                    doc.setFontSize(fontSize);
-                    // Split on explicit newlines (each segment becomes its own wrap-pass)
-                    const segs = String(run.text).split('\n');
-                    segs.forEach(function (seg, segIdx) {
-                        if (segIdx > 0) newline();
-                        if (!seg) return;
-                        // Tokenize on whitespace boundaries — keep spaces as their own tokens
-                        // so we can drop trailing spaces at wrap points cleanly.
-                        const tokens = seg.match(/\S+|\s+/g) || [];
-                        function pushAtom(text, tw) {
-                            atoms.push({
-                                x: curX, y: curY, text: text,
-                                fontStyle: fs, fontSize: fontSize,
-                                color: run.color || null,
-                                highlight: run.highlight || null,
-                                strike: !!run.strike,
-                                width: tw
-                            });
-                            curX += tw;
-                            lineHasContent = true;
-                        }
-                        tokens.forEach(function (tok) {
-                            let tw = doc.getTextWidth(tok);
-                            // Skip leading whitespace at the start of a wrapped line
-                            if (/^\s+$/.test(tok) && !lineHasContent) return;
-                            // Wrap if this token would overflow the current line
-                            if (curX + tw > x + width && lineHasContent) {
-                                newline();
-                                if (/^\s+$/.test(tok)) return; // drop the wrap-space
-                            }
-                            // A token wider than the whole line (a pasted URL, a long
-                            // run of underscores) is hard-broken at character
-                            // boundaries, one full line per piece.
-                            while (curX + tw > x + width && tok.length > 1) {
-                                let n = 1;
-                                while (n < tok.length && doc.getTextWidth(tok.slice(0, n + 1)) <= width) n++;
-                                pushAtom(tok.slice(0, n), doc.getTextWidth(tok.slice(0, n)));
-                                newline();
-                                tok = tok.slice(n);
-                                tw = doc.getTextWidth(tok);
-                            }
-                            pushAtom(tok, tw);
-                        });
-                    });
-                });
-                // Update outer y to one line past the last rendered line
-                y = curY + lineH;
-                return atoms;
-            }
-            // Paint pass: emit highlight rect (if any), set color/font, draw text,
-            // optionally draw a strike line.
-            function paintAtoms(atoms, fontSize) {
-                atoms.forEach(function (a) {
-                    if (a.pageBreak) { doc.addPage(); return; }
-                    if (a.highlight && a.highlight !== '#ffffff') {
-                        const rgb = hexToRgb(a.highlight);
-                        if (rgb) {
-                            doc.setFillColor(rgb[0], rgb[1], rgb[2]);
-                            // Rect under the text — height ≈ font height in mm
-                            const hh = a.fontSize * 0.42; // approximate cap-to-descent in mm
-                            doc.rect(a.x, a.y - hh + 0.5, a.width, hh, 'F');
-                        }
-                    }
-                    doc.setFont('helvetica', a.fontStyle);
-                    doc.setFontSize(a.fontSize);
-                    if (a.color) {
-                        const rgb = hexToRgb(a.color);
-                        if (rgb) doc.setTextColor(rgb[0], rgb[1], rgb[2]);
-                        else doc.setTextColor(50);
+                // 2. Quick-entry tables, same order as Copy and Word
+                getSavedExportBlocks().forEach(([title, arr]) => {
+                    if (!arr || !arr.length) return;
+                    P.band('', title, arr.length + (arr.length === 1 ? ' entry' : ' entries'), 'table');
+                    if (title === 'Vital Signs') {
+                        const vt = rnVitalsTable(arr);
+                        P.table([{ title: 'Time', w: 14 }].concat(vt.keys.map(k => ({ title: k }))), vt.rows, { vrules: true });
+                    } else if (title === 'Medications Administered') {
+                        P.table([{ title: 'Time', w: 14 }, { title: 'Medication', w: 46, bold: true }, { title: 'Administration' }], rnMedRows(arr));
                     } else {
-                        doc.setTextColor(50);
+                        P.table([{ title: 'Time', w: 14 }, { title: 'Entry' }], arr.map(e => [e.time || '', String(e.display || '')]));
                     }
-                    doc.text(a.text, a.x, a.y);
-                    if (a.strike) drawStrike(a.x, a.y, a.width, a.fontSize);
+                    P.endBand();
                 });
-                // Reset draw/text color so subsequent unrelated drawing isn't tinted
-                doc.setTextColor(50);
-                doc.setDrawColor(60);
-            }
-            function renderParagraph(runs, x, width, fontSize) {
-                if (!runs || !runs.length) return;
-                const atoms = layoutRuns(runs, x, x, width, fontSize);
-                paintAtoms(atoms, fontSize);
-                y += 1; // small inter-paragraph gap
-            }
-            function renderHeading(runs, level) {
-                // In-body headings stay below the section header size
-                const size = level === 1 ? 11 : level === 2 ? 10.5 : BODY_PT;
-                // Force bold on heading runs
-                const headingRuns = runs.map(function (r) { return Object.assign({}, r, { bold: true }); });
-                const atoms = layoutRuns(headingRuns, m + 2, m + 2, cw - 4, size);
-                // Headings render in accent color unless they have an explicit color
-                atoms.forEach(function (a) { if (!a.color) a.color = '#1f4e79'; });
-                paintAtoms(atoms, size);
-                y += 1;
-            }
-            function renderList(items, ordered) {
-                items.forEach(function (runs, i) {
-                    pageBreakIfNeeded();
-                    const prefix = ordered ? (i + 1) + '. ' : '• ';
-                    doc.setFont('helvetica', 'normal');
-                    doc.setFontSize(BODY_PT);
-                    doc.setTextColor(50);
-                    doc.text(prefix, m + 4, y);
-                    const indent = m + 4 + doc.getTextWidth(ordered ? '99. ' : '• ');
-                    const atoms = layoutRuns(runs, indent, indent, cw - (indent - m) - 4, BODY_PT);
-                    paintAtoms(atoms, BODY_PT);
-                });
-                y += 1;
-            }
 
-            nc.forEach(s => {
-                // Section header
-                if (y + 12 > PAGE_BOTTOM) { doc.addPage(); y = PAGE_TOP; }
-                doc.setFontSize(SECTION_PT);
-                doc.setFont('helvetica', 'bold');
-                doc.setTextColor(31, 78, 121);
-                const label = s.l ? (s.l + ' - ' + s.t + ':') : (s.t + ':');
-                doc.text(label, m, y + 5);
-                y += 9;
+                // 3. Focus (DAR / DARP)
+                if (md.focus) { P.y += 1.5; P.frame([{ kv: 'Focus', value: md.focus, bold: true, accent: true }]); }
 
-                // Body blocks (may include paragraphs, headings, bulleted/numbered lists)
-                const blocks = (window.richTextarea && window.richTextarea.parseForExport)
-                    ? window.richTextarea.parseForExport(s.x)
-                    : [{ type: 'paragraph', runs: [{ text: s.x, bold: false, italic: false, strike: false }] }];
-                if (!blocks.length) {
-                    // Empty section — fallback to raw value if any
-                    const raw = (s.x || '').trim();
-                    if (raw) {
-                        doc.setFont('helvetica', 'normal');
-                        doc.setFontSize(BODY_PT);
-                        doc.setTextColor(50);
-                        doc.splitTextToSize(raw, cw - 4).forEach(line => {
-                            pageBreakIfNeeded();
-                            doc.text(line, m + 2, y);
-                            y += lineH;
-                        });
+                // 4. Sections. H2T: one flowsheet (system | findings), then the
+                // Screening Tools table. Other formats: one band per section.
+                const BODY_X = T.M + 1.5, BODY_W = T.CW - 3;
+                if (md.isH2T) {
+                    const systems = md.nc.filter(s => s.t !== 'Screening Tools');
+                    const screen = md.nc.find(s => s.t === 'Screening Tools');
+                    if (systems.length) {
+                        P.band('', 'Assessment by system', '', 'table');
+                        P.table([{ title: '', w: 34, bold: true }, { title: '' }],
+                            systems.map(s => [{ text: s.t, lh: 4.8 }, { blocks: md.blocks(s.x) }]),
+                            { header: false, contFirst: true, contLabel: i => systems[i].t });
+                        P.endBand();
+                    }
+                    if (screen) {
+                        const lines = md.plain(screen.x).split('\n').map(l => l.trim()).filter(Boolean);
+                        P.band('', 'Screening Tools', '', 'table');
+                        P.table([{ title: 'Tool', w: 48, bold: true }, { title: 'Result' }], lines.map(l => {
+                            const i = l.indexOf(': ');
+                            return i > 0 ? [l.slice(0, i), l.slice(i + 2)] : { first: '', span: l };
+                        }));
+                        P.endBand();
                     }
                 } else {
-                    blocks.forEach(b => {
-                        if (b.type === 'paragraph') renderParagraph(b.runs, m + 2, cw - 4, BODY_PT);
-                        else if (b.type === 'heading') renderHeading(b.runs, b.level);
-                        else if (b.type === 'list') renderList(b.items, b.ordered);
+                    md.nc.forEach(s => {
+                        P.band(s.l, s.t, '');
+                        let bl = md.blocks(s.x);
+                        if (!bl.length && String(s.x || '').trim()) bl = [{ type: 'paragraph', runs: [{ text: String(s.x).trim() }] }];
+                        P.flow(P.layoutBlocks(bl, BODY_W), BODY_X);
+                        P.endBand();
                     });
                 }
-                y += 4;
-            });
 
-            // Signature
-            y += 8;
-            if (y > 265) { doc.addPage(); y = 15; }
-            doc.setDrawColor(180);
-            doc.setLineWidth(0.2);
-            doc.line(m, y, m + 70, y);
-            doc.setFontSize(9);
-            doc.setTextColor(0);
-            doc.text(signer, m, y + 6);
-            doc.text(`${d.noteDate} @ ${d.noteTime}`, m, y + 11);
+                // 5. Signature, 6. running header + footer
+                P.signature(md.signer, md.when);
+                P.finalize({ headerLeft: X.dotJoin(md.headerLeft), headerRight: md.headerRight, footerLeft: X.dotJoin(md.footerLeft) });
 
-            // Running footer so loose pages stay identifiable: patient | type | date, Page X of Y
-            const totalPages = doc.getNumberOfPages();
-            const footLeft = [d.patientId !== 'N/A' ? d.patientId : '', exportNoteLabel(), d.noteDate].filter(Boolean).join('  |  ');
-            for (let pg = 1; pg <= totalPages; pg++) {
-                doc.setPage(pg);
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8);
-                doc.setTextColor(140);
-                doc.text(doc.splitTextToSize(footLeft, cw - 30)[0] || '', m, 290);
-                doc.text(`Page ${pg} of ${totalPages}`, pw - m, 290, { align: 'right' });
-            }
+                doc.save(d.fileStem + '.pdf');
 
-            doc.save(d.fileStem + '.pdf');
-
-            // Log export to Firebase for admin tracking
-            logExportHistory('PDF', currentNoteType, d.patientId);
+                // Log export to Firebase for admin tracking
+                logExportHistory('PDF', currentNoteType, d.patientId);
             } catch(e) {
                 console.error('PDF export error:', e);
                 showToast('Error generating PDF: ' + e.message, 'error');
@@ -10922,196 +10749,81 @@
             }
             if (btn) setButtonLoading(btn, true);
             try {
-                // Lazy load docx and FileSaver libraries
-                await Promise.all([
-                    loadExportLibrary('docx'),
-                    loadExportLibrary('filesaver')
-                ]);
-
-                const d = getFormData();
-                const nc = getNoteContent();
-                const signer = d.nurseName + (d.credentials ? ', ' + d.credentials : '');
-
-                const { Document, Packer, Paragraph, TextRun, AlignmentType, Footer, PageNumber } = docx;
-
-                // Helpers: convert our rich-textarea blocks into docx Paragraphs.
-                // Word's `highlight` property is restricted to ~16 named colors
-                // (NOT arbitrary hex), so we map our hex highlights → Word names.
-                // Closest match per swatch.
-                const WORD_HIGHLIGHT_MAP = {
-                    '#fef08a': 'yellow',
-                    '#a5f3fc': 'cyan',
-                    '#fbcfe8': 'magenta',  // pink → magenta is the closest Word offers
-                    '#bbf7d0': 'green',
-                    '#ffffff': null         // "clear" — no highlight
-                };
-                function runToTextRun(r, opts) {
-                    opts = opts || {};
-                    const props = {
-                        text: r.text,
-                        bold: !!r.bold || !!opts.forceBold,
-                        italics: !!r.italic,
-                        strike: !!r.strike
-                    };
-                    if (opts.size) props.size = opts.size;
-                    // Color: docx wants hex without the leading '#', uppercase or lowercase OK
-                    if (r.color && /^#[0-9a-f]{6}$/i.test(r.color)) {
-                        props.color = r.color.slice(1);
-                    } else if (opts.defaultColor) {
-                        props.color = opts.defaultColor;
-                    }
-                    // Highlight: map our hex to Word's named-color allowlist
-                    if (r.highlight) {
-                        const hl = WORD_HIGHLIGHT_MAP[r.highlight.toLowerCase()];
-                        if (hl) props.highlight = hl;
-                    }
-                    return new TextRun(props);
-                }
-                function runsToTextRuns(runs, opts) {
-                    return (runs || []).map(function (r) { return runToTextRun(r, opts); });
-                }
-                function blocksToParagraphs(blocks) {
-                    const out = [];
-                    (blocks || []).forEach(b => {
-                        if (b.type === 'paragraph') {
-                            out.push(new Paragraph({
-                                children: runsToTextRuns(b.runs),
-                                spacing: { after: 80 }
-                            }));
-                        } else if (b.type === 'heading') {
-                            // In-body headings stay below the section header (24 half-pt)
-                            const size = b.level === 1 ? 22 : b.level === 2 ? 21 : 20;
-                            out.push(new Paragraph({
-                                children: runsToTextRuns(b.runs, { forceBold: true, size: size, defaultColor: '1f4e79' }),
-                                spacing: { before: 120, after: 80 }
-                            }));
-                        } else if (b.type === 'list') {
-                            (b.items || []).forEach((runs, i) => {
-                                const prefix = b.ordered ? (i + 1) + '. ' : '• ';
-                                const children = [new TextRun({ text: prefix })].concat(runsToTextRuns(runs));
-                                out.push(new Paragraph({
-                                    children: children,
-                                    indent: { left: 360 },
-                                    spacing: { after: 40 }
-                                }));
-                            });
-                        }
-                    });
-                    return out;
-                }
+                await Promise.all([loadExportLibrary('docx'), loadExportLibrary('filesaver'), loadExportLibrary('kit')]);
+                const X = window.BsnExport;
+                const K = X.docx.kit(docx);
+                const md = rnExportModel();
+                const d = md.d;
                 const ch = [];
 
-                // Title
-                ch.push(new Paragraph({
-                    children: [new TextRun({text: docTitle(), bold: true, size: 32, color: '1f4e79'})],
-                    alignment: AlignmentType.CENTER,
-                    spacing: {after: 100}
-                }));
-
-                // Note type
-                ch.push(new Paragraph({
-                    children: [new TextRun({text: exportNoteLabel(), size: 22, color: '1f4e79'})],
-                    alignment: AlignmentType.CENTER,
-                    spacing: {after: 200}
-                }));
-
-                // Nurse and date info
-                ch.push(new Paragraph({
-                    children: [
-                        new TextRun({text: 'Nurse: ', bold: true}),
-                        new TextRun(signer),
-                        new TextRun({text: '    Date/Time: ', bold: true}),
-                        new TextRun(d.noteDate + ' @ ' + d.noteTime)
-                    ],
-                    spacing: {after: 80}
-                }));
-
-                // Patient info
-                const patientChildren = [
-                    new TextRun({text: 'Patient: ', bold: true}),
-                    new TextRun(d.patientDemo ? d.patientId + ' (' + d.patientDemo + ')' : d.patientId)
-                ];
-                if (d.unit) {
-                    patientChildren.push(new TextRun({text: '    Unit: ', bold: true}));
-                    patientChildren.push(new TextRun(d.unit));
+                // 1. Header
+                ch.push(K.masthead('Nursing Documentation'));
+                K.title(md.title, md.sub).forEach(p => ch.push(p));
+                const head = md.grid.slice();
+                if (selectedDiagnoses.length) {
+                    head.push(selectedDiagnoses.length >= 3
+                        ? { kv: 'Nursing Dx', paragraphs: K.blocks([{ type: 'list', ordered: false, items: selectedDiagnoses.map(t => [{ text: t }]) }]) }
+                        : { kv: 'Nursing Dx', value: selectedDiagnoses.join('; ') });
                 }
-                ch.push(new Paragraph({children: patientChildren, spacing: {after: 150}}));
+                K.frame(head).forEach(t => ch.push(t));
 
-                // NANDA diagnoses
-                if (selectedDiagnoses.length > 0) {
-                    ch.push(new Paragraph({
-                        children: [new TextRun({text: 'Nursing Dx: ' + selectedDiagnoses.join('; '), color: '1f4e79'})],
-                        spacing: {after: 150}
-                    }));
-                }
-
-                // Saved quick-entry blocks: one heading colour, same order as Copy/PDF
+                // 2. Quick-entry tables
                 getSavedExportBlocks().forEach(([title, arr]) => {
                     if (!arr || !arr.length) return;
-                    ch.push(new Paragraph({
-                        children: [new TextRun({text: title + ':', bold: true, color: '1f4e79'})],
-                        spacing: {before: 100, after: 50}
-                    }));
-                    arr.forEach(item => {
-                        ch.push(new Paragraph({
-                            children: [
-                                new TextRun({text: item.time + ': ', bold: true, color: '1f4e79'}),
-                                new TextRun(String(item.display || ''))
-                            ],
-                            spacing: {after: 40}
-                        }));
-                    });
-                });
-
-                // Focus (for DAR/DARP)
-                if (['dar','darp'].includes(currentNoteType) && d.focus) {
-                    ch.push(new Paragraph({
-                        children: [new TextRun({text: 'FOCUS: ' + d.focus, bold: true, color: '1f4e79'})],
-                        spacing: {after: 150}
-                    }));
-                }
-
-                // Note content — parse each section body as rich HTML blocks
-                nc.forEach(s => {
-                    ch.push(new Paragraph({
-                        children: [new TextRun({text: (s.l ? s.l + ' - ' : '') + s.t, bold: true, size: 24, color: '1f4e79'})],
-                        spacing: {before: 150, after: 80}
-                    }));
-                    const blocks = (window.richTextarea && window.richTextarea.parseForExport)
-                        ? window.richTextarea.parseForExport(s.x)
-                        : [];
-                    const paragraphs = blocksToParagraphs(blocks);
-                    if (paragraphs.length) {
-                        paragraphs.forEach(p => ch.push(p));
+                    ch.push(K.band('', title, arr.length + (arr.length === 1 ? ' entry' : ' entries')));
+                    if (title === 'Vital Signs') {
+                        const vt = rnVitalsTable(arr);
+                        // Column widths follow the longest text in each column
+                        const lens = vt.keys.map((k, i) => Math.max(k.length, ...vt.rows.map(r => Array.isArray(r) ? String(r[i + 1] || '').length : 0)) + 2);
+                        const tot = lens.reduce((a, b) => a + b, 0);
+                        ch.push(K.table([{ title: 'Time', w: 800 }].concat(vt.keys.map((k, i) => ({ title: k === 'SpO2' ? 'SpO\u2082' : k, w: Math.floor(9640 * lens[i] / tot) }))), vt.rows, { vrules: true }));
+                    } else if (title === 'Medications Administered') {
+                        ch.push(K.table([{ title: 'Time', w: 800 }, { title: 'Medication', w: 2610, bold: true }, { title: 'Administration' }], rnMedRows(arr)));
                     } else {
-                        // Fallback for back-compat / empty-blocks edge case
-                        ch.push(new Paragraph({ children: [new TextRun(s.x || '')], spacing: { after: 120 } }));
+                        ch.push(K.table([{ title: 'Time', w: 800 }, { title: 'Entry' }], arr.map(e => [e.time || '', String(e.display || '')])));
                     }
                 });
 
-                // Space before signature block
-                ch.push(new Paragraph({text: '', spacing: {before: 200}}));
+                // 3. Focus
+                if (md.focus) { ch.push(K.spacer(80)); K.frame([{ kv: 'Focus', value: md.focus, bold: true, accent: true }]).forEach(t => ch.push(t)); }
 
-                // Signature line
-                ch.push(new Paragraph({children: [new TextRun('________________________________')]}));
-                ch.push(new Paragraph({children: [new TextRun(signer)], spacing: {after: 40}}));
-                ch.push(new Paragraph({children: [new TextRun(d.noteDate + ' @ ' + d.noteTime)]}));
+                // 4. Sections
+                if (md.isH2T) {
+                    const systems = md.nc.filter(s => s.t !== 'Screening Tools');
+                    const screen = md.nc.find(s => s.t === 'Screening Tools');
+                    if (systems.length) {
+                        ch.push(K.band('', 'Assessment by system', ''));
+                        ch.push(K.table([{ title: '', w: 1930, bold: true }, { title: '' }],
+                            systems.map(s => [s.t, { paragraphs: K.blocks(md.blocks(s.x), { indent: 0 }) }]),
+                            { header: false, allowSplit: true }));
+                    }
+                    if (screen) {
+                        const lines = md.plain(screen.x).split('\n').map(l => l.trim()).filter(Boolean);
+                        ch.push(K.band('', 'Screening Tools', ''));
+                        ch.push(K.table([{ title: 'Tool', w: 2720, bold: true }, { title: 'Result' }], lines.map(l => {
+                            const i = l.indexOf(': ');
+                            return i > 0 ? [l.slice(0, i), l.slice(i + 2)] : { first: '', span: l };
+                        })));
+                    }
+                } else {
+                    md.nc.forEach(s => {
+                        ch.push(K.band(s.l, s.t, ''));
+                        const ps = K.blocks(md.blocks(s.x));
+                        if (ps.length) ps.forEach(p => ch.push(p));
+                        else ch.push(new docx.Paragraph({ indent: { left: 85 }, children: [K.run(s.x || '')] }));
+                    });
+                }
 
-                // Running footer: patient | date, Page X of Y (on every page)
-                const footLeft = [d.patientId !== 'N/A' ? d.patientId : '', d.noteDate].filter(Boolean).join('  |  ');
-                const footer = new Footer({
-                    children: [new Paragraph({
-                        alignment: AlignmentType.RIGHT,
-                        children: [
-                            new TextRun({ text: footLeft + '   Page ', size: 16, color: '8c8c8c' }),
-                            new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '8c8c8c' }),
-                            new TextRun({ text: ' of ', size: 16, color: '8c8c8c' }),
-                            new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: '8c8c8c' })
-                        ]
-                    })]
+                // 5. Signature
+                ch.push(K.spacer(240));
+                ch.push(K.signature(md.signer, md.when));
+
+                const doc = K.document({
+                    creator: md.student || 'BendBSN', title: md.title + ' - ' + md.label, description: md.label,
+                    headerLeft: X.dotJoin(md.headerLeft), headerRight: md.headerRight, footerLeft: X.dotJoin(md.footerLeft),
+                    children: ch
                 });
-                const doc = new Document({sections: [{footers: {default: footer}, children: ch}]});
-                const blob = await Packer.toBlob(doc);
+                const blob = await docx.Packer.toBlob(doc);
                 saveAs(blob, d.fileStem + '.docx');
 
                 // Log export to Firebase for admin tracking
@@ -11467,7 +11179,7 @@
             document.getElementById('reviewSummary').textContent = [
                 exportNoteLabel(),
                 pid || 'No patient ID',
-                d.noteDate + ' @ ' + d.noteTime,
+                d.noteDate + ' ' + d.noteTime,
                 d.credentials || 'No role set'
             ].join(' · ');
 
