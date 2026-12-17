@@ -1044,7 +1044,7 @@
              { label: 'Date', value: fmtDate(info.date || meta.date || '') },
              { label: 'Course / Site', value: courseSite }],
             [{ label: 'Instructor', value: info.instructor || '' },
-             { label: PersonCap() + ' initials', value: info.res_initials || meta.residentInitials || '', span: 2 }]
+             { label: PersonCap() + ' code', value: info.res_initials || meta.residentInitials || '', span: 2 }]
         ], 3);
         L.y += 3;
     }
@@ -1072,7 +1072,7 @@
     }
 
     R_PDF.info = function (L, s, ctx) {
-        // Student, Date, Course, Site, Instructor and Patient Initials are
+        // Student, Date, Course, Site, Instructor and Patient code are
         // already in the cover box printed directly above — only add the rest.
         // A course-profile PDF has no cover (ctx.profile; ctx.meta = the
         // packet's meta), so there they print here, as the cover box would.
@@ -1091,8 +1091,10 @@
         L.h3(PersonCap());
         L.y += 1.5;
         const who = [];
-        if (full) who.push(['Initials', s.res_initials || meta.residentInitials]);
-        who.push(['Age', s.res_age], ['Sex', sexText(s.sex)], ['DOB', fmtDate(s.res_dob)], ['Room', s.res_room],
+        if (full) who.push(['Code', s.res_initials || meta.residentInitials]);
+        // No DOB or room (de-identified); ages over 89 print as 90+
+        const ageN = parseFloat(s.res_age);
+        who.push(['Age', ageN >= 90 ? '90+' : s.res_age], ['Sex', sexText(s.sex)],
             ['Attending Physician', s.res_physician], ['Primary Diagnosis', s.res_dx]);
         L.kvGrid(who);
     };
@@ -2816,7 +2818,7 @@
             L.footer(p, n);
         }
 
-        // Filename — CAP_{Initials}_{Date}_{LastName}.pdf
+        // Filename — CAP_{Patient code}_{Date}_{LastName}.pdf
         const info = (packet.state && packet.state.info) || {};
         const meta = packet.meta || {};
         const initials = sanitizeForFilename(info.res_initials || meta.residentInitials || 'UNK');

@@ -451,12 +451,12 @@
             <h2>New Clinical Packet</h2>
             <label for="np_title">Title <span style="font-weight:400;text-transform:none;color:var(--clx-text-muted);">(optional)</span></label>
             <input type="text" id="np_title" maxlength="80">
-            <p class="cap-modal-hint">If blank, falls back to {Initials} · {Date} · {Site}.</p>
+            <p class="cap-modal-hint">If blank, falls back to {Patient code} · {Date} · {Site}.</p>
 
             <div class="cap-modal-row">
                 <div>
-                    <label for="np_initials">Patient Initials</label>
-                    <input type="text" id="np_initials" maxlength="5">
+                    <label for="np_initials">Patient code</label>
+                    <input type="text" id="np_initials" maxlength="12" placeholder="e.g. Pt A" autocomplete="off">
                 </div>
                 <div>
                     <label for="np_date">Date</label>
@@ -854,7 +854,8 @@
                 return;
             }
             const title = document.getElementById('np_title').value.trim();
-            const initials = document.getElementById('np_initials').value.trim().toUpperCase();
+            // A de-identified code (e.g. "Pt A"), kept as typed
+            const initials = document.getElementById('np_initials').value.trim();
             const date = document.getElementById('np_date').value || todayISO();
             const site = document.getElementById('np_site').value.trim();
             // A course-profile preset (e.g. NUR311) records the profile and,
@@ -933,6 +934,12 @@
                 // Keep the Patient Info date in step with the copy's new date (the
                 // editor mirrors Info fields into meta on save).
                 if (state.info && state.info.date) state.info.date = meta.date;
+                // De-identified (Dec 2026): a copy never carries an old DOB or room
+                if (state.info) {
+                    delete state.info.res_dob;
+                    delete state.info.res_room;
+                    if (parseFloat(state.info.res_age) > 90) state.info.res_age = '90';
+                }
                 const newRef = packetsRef.push();
                 return newRef.set({ meta: meta, state: state }).then(function () {
                     showToast('Packet duplicated.', 'success');

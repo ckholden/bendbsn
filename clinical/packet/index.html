@@ -1763,6 +1763,7 @@
                 if (local && local.meta && typeof local.meta === 'object' &&
                         (local.meta.updatedAt || 0) > (server.meta.updatedAt || 0)) {
                     packet = normalizePacket(local);
+                    scrubIdentifiers();
                     renderEditor();
                     fullWrite = true;
                     queueAutosave();
@@ -1774,6 +1775,7 @@
                             duration: 20000,
                             actions: [{ label: 'Use server copy instead', onClick: function () {
                                 packet = server;
+                                scrubIdentifiers();
                                 renderEditor();
                                 fullWrite = true;
                                 queueAutosave();
@@ -1786,8 +1788,9 @@
                 }
                 packet = server;
                 try { localStorage.removeItem(LS_BACKUP_KEY); } catch (e) {}
-                renderEditor();
                 setSaveStatus({ cls: 'saved', text: 'Saved' });
+                scrubIdentifiers(); // before render, so the Info tab shows the clamped age
+                renderEditor();
             }).catch(function (err) {
                 clearTimeout(loadWatchdog);
                 console.error('[CAP editor] load failed:', err);
@@ -1796,6 +1799,7 @@
                     const raw = localStorage.getItem(LS_BACKUP_KEY);
                     if (raw) {
                         packet = normalizePacket(JSON.parse(raw));
+                        scrubIdentifiers();
                         renderEditor();
                         setSaveStatus({ cls: 'offline', text: 'Offline — local backup' });
                         showToast('Could not reach Firebase. Loaded local backup.', 'warning');
@@ -1823,6 +1827,20 @@
                 if (v != null && (typeof v !== 'object' || Array.isArray(v))) delete p.meta[k];
             });
             return p;
+        }
+
+        // De-identification (Dec 2026): Patient Info no longer has DOB or room
+        // fields. Remove any saved values and save the Info slice, so opening
+        // an older packet clears them from the server too. Ages over 89 become 90.
+        function scrubIdentifiers() {
+            const info = packet && packet.state && packet.state.info;
+            if (!info || typeof info !== 'object') return;
+            let changed = false;
+            ['res_dob', 'res_room'].forEach(function (k) {
+                if (k in info) { delete info[k]; changed = true; }
+            });
+            if (parseFloat(info.res_age) > 90) { info.res_age = '90'; changed = true; }
+            if (changed) queueAutosave('info');
         }
 
         // Copy Patient Info edits into meta so the packet list and the fallback

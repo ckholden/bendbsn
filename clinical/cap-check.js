@@ -1386,18 +1386,32 @@
     // De-identification
     // ------------------------------------------------------------------
     const ROOM_RE = /\b(room|rm)\s*#?\s*\d{3,}/i;
+    // Words a de-identified code may use ("Pt A", "Patient 2", "Case Study B")
+    const CODE_WORDS = { pt: 1, pts: 1, patient: 1, res: 1, resident: 1, client: 1, case: 1, study: 1,
+        sim: 1, mock: 1, test: 1, demo: 1, male: 1, female: 1, one: 1, two: 1, three: 1, four: 1, five: 1 };
     function checkDeid(ctx) {
         const who = ctx.person;
         const ini = str(ctx.info.res_initials || ctx.meta.residentInitials).trim();
         const room = str(ctx.info.res_room).trim();
+        // The field holds a de-identified code such as "Pt A" (Dec 2026)
         if (ini) {
-            const roomish = /\d/.test(ini) || (room && (ini.toLowerCase() === room.toLowerCase() ||
-                (room.length >= 3 && ini.toLowerCase().indexOf(room.toLowerCase()) !== -1)));
-            // Length without dots and spaces: "J. D." is two initials
-            if (roomish || ini.replace(/[\s.]/g, '').length > 4) {
+            const bare = ini.replace(/[\s.]/g, '');
+            // Room, bed or record numbers: "Rm 12", "Bed 4", "7108"
+            const roomish = /\d{3,}/.test(ini) || /\b(room|rm|bed|apt|unit)\s*#?\s*\d/i.test(ini);
+            // Any word of 3+ letters that isn't a code word reads as a name
+            // ("Smith", "JOHN DOE", "Pt Smith", "J. Smith")
+            const nameish = (ini.match(/[A-Za-z]{3,}/g) || []).some(function (w) { return !CODE_WORDS[w.toLowerCase()]; });
+            // Two or three letters only ("JD", "j.d."), not "Pt"
+            const initialsish = /^[A-Za-z]{2,3}$/.test(bare) &&
+                !ini.split(/[\s.]+/).some(function (w) { return CODE_WORDS[w.toLowerCase()]; });
+            if (roomish || nameish) {
                 issue(ctx, 'block', 'deid-initials', roomish
-                    ? cap1(who) + ' initials look like a room number (' + clip(ini, 20) + '). Use the ' + who + '\'s initials or a program-approved code.'
-                    : cap1(who) + ' initials "' + clip(ini, 20) + '" are longer than initials. Use the ' + who + '\'s initials or a program-approved code.',
+                    ? cap1(who) + ' code looks like a room, bed or record number (' + clip(ini, 20) + '). Use a code such as "Pt A".'
+                    : cap1(who) + ' code "' + clip(ini, 20) + '" looks like a name. Use a code such as "Pt A".',
+                    'info', field('res_initials'), ini);
+            } else if (initialsish) {
+                issue(ctx, 'warn', 'deid-initials', cap1(who) + ' code "' + clip(ini, 20) + '" looks like real initials. ' +
+                    'If it is, use a code such as "Pt A" instead.',
                     'info', field('res_initials'), ini);
             }
         }
