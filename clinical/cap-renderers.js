@@ -256,7 +256,7 @@
                 // De-identified (Dec 2026): a code, not initials; no DOB or
                 // room fields; ages over 89 are entered and printed as 90+.
                 field(Who() + ' code', 'res_initials', { tag: 'input', placeholder: 'e.g. Pt A' }) +
-                field('Age (90 or older: enter 90)', 'res_age', { tag: 'input', type: 'number', min: 0, max: 90 }) +
+                field('Age', 'res_age', { tag: 'input', type: 'number', min: 0 }) +
             '</div>' +
             '<div class="cap-grid g2">' +
                 field('Attending Physician', 'res_physician', { tag: 'input' }) +
@@ -273,16 +273,27 @@
             '</div>'
         );
         bindFields(rootEl, state, onChange);
-        // Ages over 89 are an identifier: store them as 90 (printed "90+")
+        // Ages over 89 are an identifier: any age of 90 or more is stored as
+        // 90 and prints as "90+". A note under the box says so.
         const ageEl = rootEl.querySelector('[data-cap-field="res_age"]');
-        if (ageEl) ageEl.addEventListener('change', function () {
-            const n = parseFloat(ageEl.value);
-            if (n > 90) {
-                ageEl.value = '90';
-                state.res_age = '90';
-                if (typeof onChange === 'function') onChange();
-            }
-        });
+        if (ageEl) {
+            const note = document.createElement('p');
+            note.className = 'cap-fineprint';
+            note.textContent = 'Saved as 90+: an exact age over 89 can identify a person.';
+            ageEl.insertAdjacentElement('afterend', note);
+            const showNote = function () { note.hidden = !(parseFloat(ageEl.value) >= 90); };
+            showNote();
+            // Clamp as it is typed (after bindFields' listener), so the
+            // debounced autosave only ever sends 90
+            ageEl.addEventListener('input', function () {
+                if (parseFloat(ageEl.value) > 90) {
+                    ageEl.value = '90';
+                    state.res_age = '90';
+                    if (typeof onChange === 'function') onChange();
+                }
+                showNote();
+            });
+        }
     };
 
     // Another module's slice (read-only look; the editor passes
