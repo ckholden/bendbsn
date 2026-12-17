@@ -1861,6 +1861,7 @@
                             ${uid ? (profile && profile.isAdmin
                                 ? `<button class="btn btn-sm btn-secondary" onclick="grantAdminClaim('${safeUid}', true)" title="Revoke admin access">−Admin</button>`
                                 : `<button class="btn btn-sm btn-primary" onclick="grantAdminClaim('${safeUid}', false)" title="Grant admin access">+Admin</button>`) : ''}
+                            ${user.email ? `<button class="btn btn-sm btn-secondary" onclick="sendPasswordResetAt(${i})" title="Email this user a link to set a new password">Send password reset</button>` : ''}
                             <button class="btn btn-warning btn-sm" onclick="banUser(${i})">Ban</button>
                             <button class="btn btn-sm btn-danger-outline" onclick="deleteUser(${i})" title="Permanently delete user" aria-label="Delete">Delete</button>
                         </div>
@@ -2603,6 +2604,31 @@
                     showToast('Error: ' + e.message, 'error');
                 }
             }, { confirmText: 'Approve' });
+        }
+
+        // Send Firebase's own password-reset email to the account's sign-in address
+        // (the same email "Forgot password" sends). Firebase only mails an address that
+        // has an account, so nothing goes to an address the user did not sign up with.
+        function sendPasswordResetAt(idx) {
+            const user = _userRowData[idx];
+            const email = (user && user.email || '').trim();
+            if (!email) { showToast('This user has no email address on file.', 'warning'); return; }
+            const displayName = user.name || user.username || email;
+            showConfirmModal('Send password reset?',
+                'Email ' + displayName + ' (' + email + ') a link to set a new password? The link expires in 1 hour.',
+                async function () {
+                    try {
+                        await auth.sendPasswordResetEmail(email);
+                        showToast('Reset email sent to ' + email + ' (Firebase sends it only if that address has a sign-in account).', 'success', 6000);
+                    } catch (e) {
+                        const code = e && e.code || '';
+                        const msg = code === 'auth/user-not-found' ? 'No sign-in account uses ' + email + '.'
+                            : code === 'auth/invalid-email' ? email + ' is not a valid email address.'
+                            : code === 'auth/too-many-requests' ? 'Too many reset emails just now. Try again in a few minutes.'
+                            : "Couldn't send the reset email (" + (code || 'unknown error') + ').';
+                        showToast(msg, 'error', 6000);
+                    }
+                }, { confirmText: 'Send reset email' });
         }
 
         // Delete user completely
