@@ -40,6 +40,8 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="/shared/med-formulary.js"></script>
+    <script src="/shared/med-search.js"></script>
     <style>
         /* =========================================================
            RESOURCES, C High Desert (plan push 19)
@@ -605,6 +607,9 @@
         }
         .drug-autocomplete-item:hover { background: var(--clx-bg-hover); }
         .drug-autocomplete-item:last-child { border-bottom: none; }
+        .drug-autocomplete-item.active { background: var(--clx-bg-hover); }
+        .drug-autocomplete .bsn-med-ha, .drug-info-ha { color: var(--clx-danger-text); }
+        .drug-autocomplete .bsn-med-ha { margin-left: 6px; font-size: 11px; font-weight: 600; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
         .drug-autocomplete-item .drug-type {
             margin-left: 8px;
             padding: 1px 8px;
@@ -1116,13 +1121,13 @@
                 <!-- Drug Information -->
                 <div id="section-drug-lookup" class="card resource-card resource-card-hero collapsible collapsed full-width" data-tags="drugs medication pharma reference rxnav lookup" data-category="drug-pharm">
                     <div class="card-header">
-                        <h2 class="rc-heading"><button type="button" class="rc-toggle" aria-expanded="false" aria-controls="section-drug-lookup-body" onclick="toggleResourceCard(this)"><svg class="rs-ico rc-ico" aria-hidden="true" focusable="false"><use href="#rs-i-drug-pharm"/></svg><span class="rc-titles"><span class="rc-name">Drug Information</span><span class="rc-subtitle">Search medications (NIH RxNav), with DailyMed and Drugs.com links</span></span><span class="rc-category-badge">Drug &amp; Pharm</span><span class="expand-icon"><svg class="rs-ico" aria-hidden="true" focusable="false"><use href="#rs-i-chev"/></svg></span></button></h2>
+                        <h2 class="rc-heading"><button type="button" class="rc-toggle" aria-expanded="false" aria-controls="section-drug-lookup-body" onclick="toggleResourceCard(this)"><svg class="rs-ico rc-ico" aria-hidden="true" focusable="false"><use href="#rs-i-drug-pharm"/></svg><span class="rc-titles"><span class="rc-name">Drug Information</span><span class="rc-subtitle">Search medications (checked list + NIH RxNorm), with DailyMed and Drugs.com links</span></span><span class="rc-category-badge">Drug &amp; Pharm</span><span class="expand-icon"><svg class="rs-ico" aria-hidden="true" focusable="false"><use href="#rs-i-chev"/></svg></span></button></h2>
                     </div>
                     <div class="card-content" id="section-drug-lookup-body">
                     <p class="rsx-warn"><strong>Educational reference only.</strong> Verify all information with official sources.</p>
-                    <p class="rs-help">Start typing to search medications (smart spelling correction)</p>
+                    <p class="rs-help">Type a brand or generic name, or an abbreviation such as APAP or KCl</p>
                     <div class="drug-search-wrapper">
-                        <input type="text" id="drugSearch" class="clx-field-lg" placeholder="Type drug name (e.g., met, lisi, ator)..." autocomplete="off">
+                        <input type="text" id="drugSearch" class="clx-field-lg" placeholder="e.g., Lopressor, metoprolol, APAP" autocomplete="off">
                         <div id="drugSearchDropdown" class="drug-autocomplete"></div>
                     </div>
                     <div class="drug-info" id="drugInfo" style="display:none;">
@@ -2129,146 +2134,18 @@
             document.getElementById('lockScreenOverlay').style.display = 'none';
         }
 
-        // Drug lookup state
-        let drugSearchTimeout = null;
-        // Incremented per search; a response whose seq is no longer current
-        // is stale (the user kept typing) and must not overwrite the dropdown.
-        let _drugSearchSeq = 0;
-
-        // Smart Drug Search - combines spelling suggestions + approximate matching
-        async function smartDrugSearch(query, dropdownId, onSelect) {
-            const dropdown = document.getElementById(dropdownId);
-            const seq = ++_drugSearchSeq;
-
-            if (query.length < 2) {
-                dropdown.classList.remove('show');
-                return;
-            }
-
-            dropdown.innerHTML = '<div class="drug-autocomplete-loading">Searching...</div>';
-            dropdown.classList.add('show');
-
-            try {
-                // Use multiple search strategies for better results
-                const results = new Map(); // Use Map to deduplicate by rxcui
-                const RXNAV = 'https://rxnav.nlm.nih.gov/REST/';
-                const getJson = url => fetch(url).then(r => r.json());
-
-                // All lookups run in parallel (was up to 8 serial round-trips).
-                // The per-suggestion RxCUI lookups chain off the spelling
-                // response, so they overlap with the approximate/drugs requests.
-                // 1. Spelling suggestions (helps with typos like "metforman" -> "metformin")
-                const spellP = getJson(`${RXNAV}spellingsuggestions.json?name=${encodeURIComponent(query)}`);
-                const rxcuiP = spellP.then(d => Promise.all(
-                    (d.suggestionGroup?.suggestionList?.suggestion || []).slice(0, 5).map(suggestion =>
-                        getJson(`${RXNAV}rxcui.json?name=${encodeURIComponent(suggestion)}`)
-                            .then(r => ({ name: suggestion, rxcui: r.idGroup?.rxnormId?.[0] }))
-                            .catch(() => null)   // one failed lookup shouldn't sink the search
-                    )
-                ));
-                const [spellData, rxcuiHits, approxData, drugData] = await Promise.all([
-                    spellP,
-                    rxcuiP,
-                    // 2. Approximate term matching (fuzzy search)
-                    getJson(`${RXNAV}approximateTerm.json?term=${encodeURIComponent(query)}&maxEntries=15`),
-                    // 3. Direct drug search as fallback
-                    getJson(`${RXNAV}drugs.json?name=${encodeURIComponent(query)}`)
-                ]);
-                if (seq !== _drugSearchSeq) return; // superseded by a newer query
-
-                // Merge in the original priority order: spelling, approximate, drugs.json
-                rxcuiHits.forEach(hit => {
-                    if (hit && hit.rxcui) {
-                        results.set(hit.rxcui, {
-                            rxcui: hit.rxcui,
-                            name: hit.name,
-                            type: 'exact'
-                        });
-                    }
-                });
-
-                if (approxData.approximateGroup?.candidate) {
-                    approxData.approximateGroup.candidate.forEach(c => {
-                        if (c.rxcui && c.name && !results.has(c.rxcui)) {
-                            results.set(c.rxcui, {
-                                rxcui: c.rxcui,
-                                name: c.name,
-                                type: c.rank > 50 ? 'close' : 'approx'
-                            });
-                        }
-                    });
-                }
-
-                if (drugData.drugGroup?.conceptGroup) {
-                    drugData.drugGroup.conceptGroup.forEach(group => {
-                        if (group.conceptProperties) {
-                            group.conceptProperties.slice(0, 10).forEach(prop => {
-                                if (!results.has(prop.rxcui)) {
-                                    results.set(prop.rxcui, {
-                                        rxcui: prop.rxcui,
-                                        name: prop.name,
-                                        type: 'brand'
-                                    });
-                                }
-                            });
-                        }
-                    });
-                }
-
-                // Build dropdown HTML
-                const resultArray = Array.from(results.values()).slice(0, 12);
-
-                if (resultArray.length === 0) {
-                    dropdown.innerHTML = '<div class="drug-autocomplete-loading">No matches found. Try different spelling.</div>';
-                } else {
-                    let html = '';
-                    if (query.length >= 2 && spellData.suggestionGroup?.suggestionList?.suggestion?.[0] !== query) {
-                        const topSuggestion = spellData.suggestionGroup?.suggestionList?.suggestion?.[0];
-                        if (topSuggestion && topSuggestion.toLowerCase() !== query.toLowerCase()) {
-                            html += `<div class="drug-autocomplete-hint">Did you mean: <strong>${escapeHtml(topSuggestion)}</strong>?</div>`;
-                        }
-                    }
-                    dropdown.innerHTML = html;
-                    // Build rows with DOM APIs: drug names come from the network,
-                    // so they must never be spliced into an inline onclick string.
-                    const selectFn = typeof onSelect === 'function' ? onSelect : window[onSelect];
-                    resultArray.forEach(drug => {
-                        const item = document.createElement('div');
-                        item.className = 'drug-autocomplete-item';
-                        item.textContent = drug.name;
-                        item.addEventListener('click', () => {
-                            if (typeof selectFn === 'function') selectFn(String(drug.rxcui), drug.name);
-                        });
-                        dropdown.appendChild(item);
-                    });
-                }
-            } catch (error) {
-                if (seq !== _drugSearchSeq) return; // a newer query owns the dropdown now
-                console.error('Drug search error:', error);
-                dropdown.innerHTML = '<div class="drug-autocomplete-loading">Search error. Try again.</div>';
-            }
-        }
-
-        // Drug Information search input handler
-        const drugSearchInput = document.getElementById('drugSearch');
-        if (drugSearchInput) {
-            drugSearchInput.addEventListener('input', function() {
-                clearTimeout(drugSearchTimeout);
-                const query = this.value.trim();
-                const dropdown = document.getElementById('drugSearchDropdown');
-
-                if (query.length < 2) {
-                    if (dropdown) dropdown.classList.remove('show');
-                    return;
-                }
-
-                drugSearchTimeout = setTimeout(() => {
-                    smartDrugSearch(query, 'drugSearchDropdown', 'selectDrugInfo');
-                }, 300);
+        // Drug lookup: shared/med-search.js (Dec 2026) — the checked formulary
+        // first, then current prescribable RxNorm names; spelling suggestions
+        // only when nothing matches.
+        (function () {
+            const input = document.getElementById('drugSearch');
+            const dropdown = document.getElementById('drugSearchDropdown');
+            if (!input || !dropdown || !window.BsnMeds) return;
+            BsnMeds.attach(input, dropdown, {
+                itemClass: 'drug-autocomplete-item', msgClass: 'drug-autocomplete-loading', showClass: 'show',
+                onPick: function (r) { selectDrugInfo(r); }
             });
-        } else {
-            console.warn('Drug search input not found');
-        }
+        })();
 
         // Close dropdown when clicking outside
         document.addEventListener('click', function(e) {
@@ -2278,67 +2155,49 @@
             }
         });
 
-        // Select drug for information display
-        async function selectDrugInfo(rxcui, name) {
-            const dropdown = document.getElementById('drugSearchDropdown');
+        // Show what we know about the picked drug. All text is escaped.
+        let drugInfoSeq = 0;
+        async function selectDrugInfo(r) {
+            const my = ++drugInfoSeq;
             const searchInput = document.getElementById('drugSearch');
             const infoDiv = document.getElementById('drugInfo');
             const nameEl = document.getElementById('drugInfoName');
             const detailsEl = document.getElementById('drugInfoDetails');
             const dailyMedLink = document.getElementById('drugLinkDailyMed');
             const drugsLink = document.getElementById('drugLinkDrugs');
+            if (!r || !infoDiv || !nameEl || !detailsEl) return;
+            if (searchInput) searchInput.value = r.label;
 
-            if (dropdown) dropdown.classList.remove('show');
-            if (searchInput) searchInput.value = name;
-
-            if (!infoDiv || !nameEl || !detailsEl) {
-                console.error('Drug info elements not found');
-                return;
-            }
-
-            nameEl.textContent = name;
+            nameEl.textContent = r.label;
             detailsEl.innerHTML = '<p>Loading details...</p>';
             infoDiv.style.display = 'block';
 
-            // Set external links
-            if (dailyMedLink) dailyMedLink.href = `https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=${encodeURIComponent(name)}`;
-            if (drugsLink) drugsLink.href = `https://www.drugs.com/search.php?searchterm=${encodeURIComponent(name)}`;
+            const e = r.entry;
+            const term = e ? String(e.g).replace(/\s*\((IV|oral)\)\s*$/i, '') : r.generic;
+            // src can list several labels ("dm:<id> ; dm:<id>"): link the first
+            const setid = e && /^dm:/.test(e.src || '') ? e.src.split(';')[0].trim().slice(3).trim() : '';
+            if (dailyMedLink) dailyMedLink.href = setid
+                ? 'https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=' + encodeURIComponent(setid)
+                : 'https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=' + encodeURIComponent(term);
+            if (drugsLink) drugsLink.href = 'https://www.drugs.com/search.php?searchterm=' + encodeURIComponent(term);
 
+            let html = '';
+            const ha = e && e.ha;
+            if (ha) html += '<p class="drug-info-ha"><strong>ISMP high-alert medication' + (ha === 'iv' ? ' when given IV' : ha === 'inj' ? ' as an injection' : '') +
+                '.</strong> Independent double-check per facility policy.</p>';
+            if (e && e.b && e.b.length) html += '<p><strong>Brand names:</strong> ' + escapeHtml(e.b.join(', ')) + '</p>';
             try {
-                // Get drug class info
-                const classResponse = await fetch(`https://rxnav.nlm.nih.gov/REST/rxclass/class/byRxcui.json?rxcui=${rxcui}`);
-                const classData = await classResponse.json();
-
-                let details = '';
-
-                if (classData.rxclassDrugInfoList && classData.rxclassDrugInfoList.rxclassDrugInfo) {
-                    const classes = classData.rxclassDrugInfoList.rxclassDrugInfo;
-                    const uniqueClasses = [...new Set(classes.map(c => c.rxclassMinConceptItem.className))].slice(0, 5);
-                    if (uniqueClasses.length > 0) {
-                        details += `<p><strong>Drug Class:</strong> ${uniqueClasses.join(', ')}</p>`;
-                    }
-                }
-
-                // Get related drugs (brand names)
-                const relatedResponse = await fetch(`https://rxnav.nlm.nih.gov/REST/rxcui/${rxcui}/related.json?tty=BN`);
-                const relatedData = await relatedResponse.json();
-
-                if (relatedData.relatedGroup && relatedData.relatedGroup.conceptGroup) {
-                    const brands = relatedData.relatedGroup.conceptGroup
-                        .filter(g => g.conceptProperties)
-                        .flatMap(g => g.conceptProperties.map(p => p.name))
-                        .slice(0, 5);
-                    if (brands.length > 0) {
-                        details += `<p><strong>Brand Names:</strong> ${brands.join(', ')}</p>`;
-                    }
-                }
-
-                details += `<p><strong>RxCUI:</strong> ${rxcui}</p>`;
-                document.getElementById('drugInfoDetails').innerHTML = details || '<p>Basic info only. Click links below for full details.</p>';
-
-            } catch (error) {
-                document.getElementById('drugInfoDetails').innerHTML = '<p>Could not load details. Use links below.</p>';
+                const c = await BsnMeds.classes(r);
+                if (c && c.therapeutic) html += '<p><strong>Therapeutic class:</strong> ' + escapeHtml(c.therapeutic) + '</p>';
+                if (c && c.pharmacologic) html += '<p><strong>Pharmacologic class:</strong> ' + escapeHtml(c.pharmacologic) + '</p>';
+            } catch (err) {}
+            if (e && e.o && e.o.length) {
+                html += '<p><strong>Common adult orders</strong> (from the FDA label; always follow the actual order):</p><ul>' +
+                    e.o.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>';
             }
+            if (my !== drugInfoSeq) return; // a later pick has taken over
+            if (!e) html += '<p>Not in the checked list. Use the full label below for dosing and class.</p>';
+            detailsEl.innerHTML = html || '<p>Use the links below for full details.</p>';
         }
 
         function calculateDripRate() {

@@ -943,6 +943,16 @@
               const k = h.toLowerCase().replace(/\./g, '');
               return '"' + h + '" is on the Do Not Use list (Joint Commission / ISMP) — write "' + (DO_NOT_USE[k] || 'the word') + '" instead.';
           } },
+        // ISMP error-prone abbreviations, Medications only (where they mean a dose or route)
+        { code: 'rule-ismp-abbrev', re: /\b\d+(?:\.\d+)?\s?[Uu]\b|\b(?:SC|SQ|cc|HS)\b|\bq\.?h\.?s\b|\bQHS\b|\b[Ss]ub-?\s?[Qq]\b|\bD\/C\b|\d\s?[\u00b5\u03bc]g\b/, scope: 'meds', severity: 'info',
+          msg: 'Error-prone abbreviation (ISMP): write it out.',
+          say: function (h) {
+              const t = h.replace(/^\d+(?:\.\d+)?\s?/, '');
+              const map = { U: 'units', SC: 'SUBQ or subcutaneous', SQ: 'SUBQ or subcutaneous', cc: 'mL', HS: 'at bedtime',
+                  'D/C': 'discharge or discontinue', '\u00b5g': 'mcg', '\u03bcg': 'mcg', u: 'units', qhs: 'nightly at bedtime' };
+              const k = /^sub-?\s?q$/i.test(t) ? 'SC' : /^q\.?h\.?s$/i.test(t) ? 'qhs' : t;
+              return '"' + h + '" is on the ISMP error-prone list: write "' + (map[k] || 'the word') + '" instead.';
+          } },
         { code: 'rule-nka-nkda', re: /\bNKD?A\b/, both: [/\bNKA\b/, /\bNKDA\b/], scope: 'all', severity: 'info',
           msg: 'Both "NKA" and "NKDA" appear — use one allergy term consistently.' }
     ];

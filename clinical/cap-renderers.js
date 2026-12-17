@@ -386,12 +386,79 @@
         else state.rows = [emptyMed()];
         function emptyMed() { return { order:'', time:'', class:'', indication:'', sideEffects:'', implications:'' }; }
         const COL_W = { order:'18%', time:'10%', class:'15%', indication:'15%', sideEffects:'17%', implications:'21%' };
+        // Medication search (clinical/cap-med-search.js, Dec 2026): fills the
+        // order and offers a class suggestion; the student writes the rest.
+        // Suggestions live in memory only (never saved or printed).
+        const MS = window.CAP_MED_SEARCH || null;
+        const sugg = new Map(); // row object -> { text } | 'loading' | 'none'
+        function isEmptyMed(r) {
+            return MED_COLUMNS.every(function (c) { return !String(r[c.key] == null ? '' : r[c.key]).trim(); });
+        }
+        function suggHtml(r, i) {
+            const s = sugg.get(r);
+            if (!s) return '';
+            if (s === 'loading') return '<div class="cap-meds-sugg">Looking up class…</div>';
+            if (s === 'none') return '<div class="cap-meds-sugg">No class found. Check your drug reference.' +
+                '<button type="button" class="cap-btn-sm" data-sugg-x="' + i + '" aria-label="Dismiss">Dismiss</button></div>';
+            return '<div class="cap-meds-sugg"><span class="cap-meds-sugg-label">Suggested</span>' +
+                '<span class="cap-meds-sugg-text">' + esc(s.text).replace(/\n/g, '<br>') + '</span>' +
+                '<button type="button" class="cap-btn-sm" data-sugg-use="' + i + '">Use</button>' +
+                '<button type="button" class="cap-btn-sm" data-sugg-x="' + i + '" aria-label="Dismiss suggestion">Dismiss</button></div>';
+        }
+        function lookupClass(r) {
+            if (!MS || !String(r.order || '').trim()) return;
+            sugg.set(r, 'loading');
+            render();
+            MS.suggestClass(r.order).catch(function () { return null; }).then(function (res) {
+                if (!sugg.has(r)) return; // dismissed meanwhile
+                sugg.set(r, res || 'none');
+                // Update only this row's box: a full render would take focus from
+                // what the student is typing, or draw over another tab.
+                const i = state.rows.indexOf(r);
+                const ta = i < 0 ? null : rootEl.querySelector('textarea[data-row="' + i + '"][data-col="class"]');
+                if (!ta || !ta.isConnected) return;
+                const td = ta.parentNode;
+                const old = td.querySelector('.cap-meds-sugg');
+                const tmp = document.createElement('div');
+                tmp.innerHTML = suggHtml(r, i);
+                const box = tmp.firstChild;
+                if (old) old.replaceWith(box); else td.insertBefore(box, ta.nextSibling);
+                wireSugg(td);
+            });
+        }
+        function wireSugg(scope) {
+            scope.querySelectorAll('[data-sugg-use]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    const r = state.rows[+b.getAttribute('data-sugg-use')];
+                    const s = r && sugg.get(r);
+                    if (!s || typeof s !== 'object') return;
+                    const cur = String(r.class || '').trim();
+                    r.class = cur ? cur + '\n' + s.text : s.text;
+                    sugg.delete(r);
+                    if (typeof onChange === 'function') onChange();
+                    render();
+                });
+            });
+            scope.querySelectorAll('[data-sugg-x]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    const r = state.rows[+b.getAttribute('data-sugg-x')];
+                    if (r) sugg.delete(r);
+                    render();
+                });
+            });
+        }
         function render() {
+            const focusSearch = !!(document.activeElement && document.activeElement.closest &&
+                document.activeElement.closest('.cap-meds-search'));
             const rowsHtml = state.rows.map(function (r, i) {
                 return '<tr>' +
                     MED_COLUMNS.map(function (c) {
+                        const extra = (c.key === 'class' && MS)
+                            ? suggHtml(r, i) + '<button type="button" class="cap-meds-suggest" data-sugg-get="' + i + '"' +
+                                (String(r.order || '').trim() && !sugg.has(r) ? '' : ' hidden') + '>Suggest class</button>'
+                            : '';
                         return '<td><textarea data-row="' + i + '" data-col="' + esc(c.key) + '" rows="2" class="cap-tf" aria-label="' +
-                            esc(c.title + (c.caption ? ' (' + c.caption + ')' : '') + ', row ' + (i + 1)) + '">' + esc(r[c.key]) + '</textarea></td>';
+                            esc(c.title + (c.caption ? ' (' + c.caption + ')' : '') + ', row ' + (i + 1)) + '">' + esc(r[c.key]) + '</textarea>' + extra + '</td>';
                     }).join('') +
                     '<td class="cap-meds-del"><button class="cap-row-del" data-del="' + i + '" title="Delete row">&times;</button></td>' +
                 '</tr>';
@@ -399,6 +466,7 @@
             rootEl.innerHTML = panelHint(
                 'Medications',
                 'Current medications the ' + who() + ' is on. One row per med.',
+                (MS ? '<div class="cap-meds-search"></div>' : '') +
                 '<div class="cap-meds-wrap">' +
                     '<table class="cap-meds-table">' +
                         '<thead><tr>' +
@@ -421,9 +489,33 @@
                     if (state.rows[i]) {
                         state.rows[i][col] = ta.value;
                         if (typeof onChange === 'function') onChange();
+                        if (col === 'order') {
+                            const b = rootEl.querySelector('[data-sugg-get="' + i + '"]');
+                            if (b) b.hidden = !ta.value.trim() || sugg.has(state.rows[i]);
+                        }
                     }
                 });
             });
+            if (MS) {
+                const box = rootEl.querySelector('.cap-meds-search');
+                MS.mount(box, { onAdd: function (order) {
+                    let r = state.rows.filter(isEmptyMed)[0];
+                    if (!r) { r = emptyMed(); state.rows.push(r); }
+                    r.order = order;
+                    if (typeof onChange === 'function') onChange();
+                    lookupClass(r); // renders
+                    const inp = rootEl.querySelector('.cap-meds-search input');
+                    if (inp) inp.focus();
+                } });
+                if (focusSearch) { const inp = box.querySelector('input'); if (inp) inp.focus(); }
+                rootEl.querySelectorAll('[data-sugg-get]').forEach(function (b) {
+                    b.addEventListener('click', function () {
+                        const r = state.rows[+b.getAttribute('data-sugg-get')];
+                        if (r) lookupClass(r);
+                    });
+                });
+                wireSugg(rootEl);
+            }
             // Wire delete row
             rootEl.querySelectorAll('[data-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {

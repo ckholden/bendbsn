@@ -1,6 +1,6 @@
 // BendBSN Service Worker
 // Version-based cache name for proper cache invalidation
-const CACHE_VERSION = 'v264';
+const CACHE_VERSION = 'v265';
 const CACHE_NAME = `bendbsn-${CACHE_VERSION}`;
 
 // Development mode - set to true to bypass all caching
@@ -15,6 +15,9 @@ const OFFLINE_URLS = [
     '/clinical/',
     '/clinical/cap-lab-ref.js',
     '/clinical/cap-modules.js',
+    '/shared/med-formulary.js',
+    '/shared/med-search.js',
+    '/clinical/cap-med-search.js',
     '/clinical/cap-renderers.js',
     '/clinical/cap-pdf.js',
     '/clinical/cap-check.js',

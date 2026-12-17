@@ -254,6 +254,14 @@
            browse list, so Dose / Route / Frequency stay near the top. */
         .med-search { margin-bottom: 10px; }
         .med-recents { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+        .med-typical { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+        .med-typical[hidden] { display: none; }
+        .drug-item.active { background: var(--clx-bg-hover); }
+        .med-typical-label { width: 100%; font-size: var(--rn-type-xs); color: var(--clx-text-secondary); }
+        .med-typical-chip { border: 1px solid var(--clx-border); background: var(--clx-bg-surface); color: var(--clx-text-primary); padding: 4px 10px; border-radius: 6px; font-size: var(--rn-type-xs); cursor: pointer; font-family: inherit; text-align: left; }
+        .med-typical-chip:hover { background: var(--clx-bg-hover); }
+        @media (pointer: coarse) { .med-typical-chip { min-height: 44px; } }
+        .bsn-med-ha { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--clx-danger-text); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
         .med-recents:empty { display: none; }
         .med-recents-label { font-size: var(--rn-type-xs); color: var(--clx-text-muted); margin-right: 2px; }
         .med-high-alert { margin-top: 6px; padding: 6px 10px; border: 1px solid var(--clx-danger); border-radius: var(--clx-radius-sm, 6px); background: var(--clx-danger-bg); color: var(--clx-danger-text); font-size: var(--rn-type-xs); font-weight: 600; line-height: 1.4; }
@@ -2599,6 +2607,8 @@
                     </div>
                     <!-- High-alert badge (text set by checkHighAlert; empty = hidden) -->
                     <div id="medHighAlertBadge" class="med-high-alert" role="status"></div>
+                    <!-- Typical orders for a checked-list drug (shared/med-formulary.js): tap to fill, then match the real order -->
+                    <div id="medTypicalOrders" class="med-typical" hidden></div>
                     <!-- 2. Recents are the quick-select (last 8, per student) -->
                     <div id="medRecents" class="med-recents"></div>
                 </div>
@@ -2608,46 +2618,46 @@
                     <div id="commonMedsList" style="display: flex; flex-direction: column; gap: 6px;">
                         <div><span class="qe-eyebrow">Pain / Fever</span>
                             <div class="qe-chiprow">
-                                <button onclick="selectDrug('Acetaminophen')" class="common-med-btn">Acetaminophen</button>
-                                <button onclick="selectDrug('Ibuprofen')" class="common-med-btn">Ibuprofen</button>
-                                <button onclick="selectDrug('Morphine')" class="common-med-btn">Morphine</button>
-                                <button onclick="selectDrug('Hydromorphone')" class="common-med-btn">Hydromorphone</button>
-                                <button onclick="selectDrug('Oxycodone')" class="common-med-btn">Oxycodone</button>
-                                <button onclick="selectDrug('Ketorolac')" class="common-med-btn">Ketorolac</button>
+                                <button type="button" data-med="acetaminophen" class="common-med-btn">Acetaminophen</button>
+                                <button type="button" data-med="ibuprofen" class="common-med-btn">Ibuprofen</button>
+                                <button type="button" data-med="morphine" class="common-med-btn">Morphine</button>
+                                <button type="button" data-med="HYDROmorphone" class="common-med-btn">HYDROmorphone</button>
+                                <button type="button" data-med="oxyCODONE" class="common-med-btn">oxyCODONE</button>
+                                <button type="button" data-med="ketorolac" class="common-med-btn">Ketorolac</button>
                             </div>
                         </div>
                         <div><span class="qe-eyebrow">Cardiac / BP</span>
                             <div class="qe-chiprow">
-                                <button onclick="selectDrug('Lisinopril')" class="common-med-btn">Lisinopril</button>
-                                <button onclick="selectDrug('Metoprolol')" class="common-med-btn">Metoprolol</button>
-                                <button onclick="selectDrug('Amlodipine')" class="common-med-btn">Amlodipine</button>
-                                <button onclick="selectDrug('Losartan')" class="common-med-btn">Losartan</button>
-                                <button onclick="selectDrug('Furosemide')" class="common-med-btn">Furosemide</button>
-                                <button onclick="selectDrug('Carvedilol')" class="common-med-btn">Carvedilol</button>
+                                <button type="button" data-med="lisinopril" class="common-med-btn">Lisinopril</button>
+                                <button type="button" data-med="metoprolol tartrate" class="common-med-btn">Metoprolol tartrate</button>
+                                <button type="button" data-med="amLODIPine" class="common-med-btn">amLODIPine</button>
+                                <button type="button" data-med="losartan" class="common-med-btn">Losartan</button>
+                                <button type="button" data-med="furosemide" class="common-med-btn">Furosemide</button>
+                                <button type="button" data-med="carvedilol" class="common-med-btn">Carvedilol</button>
                             </div>
                         </div>
-                        <div><span style="font-size:10px;font-weight:700;color:var(--clx-danger-text);text-transform:uppercase;">IV Drips / High-Alert</span>
+                        <div><span style="font-size:10px;font-weight:700;color:var(--clx-danger-text);text-transform:uppercase;">IV / Drips</span>
                             <div class="qe-chiprow">
-                                <button onclick="selectDrug('Heparin')" class="common-med-btn is-high-alert">Heparin</button>
-                                <button onclick="selectDrug('Insulin (Regular)')" class="common-med-btn is-high-alert">Insulin (Regular)</button>
-                                <button onclick="selectDrug('Insulin (Lispro)')" class="common-med-btn is-high-alert">Insulin (Lispro)</button>
-                                <button onclick="selectDrug('Nicardipine')" class="common-med-btn is-high-alert">Nicardipine</button>
-                                <button onclick="selectDrug('Nitroglycerin')" class="common-med-btn is-high-alert">Nitroglycerin</button>
-                                <button onclick="selectDrug('Norepinephrine')" class="common-med-btn is-high-alert">Norepinephrine</button>
-                                <button onclick="selectDrug('Amiodarone')" class="common-med-btn is-high-alert">Amiodarone</button>
+                                <button type="button" data-med="heparin" class="common-med-btn">Heparin</button>
+                                <button type="button" data-med="insulin, regular, human" class="common-med-btn">Insulin regular</button>
+                                <button type="button" data-med="insulin lispro" class="common-med-btn">Insulin lispro</button>
+                                <button type="button" data-med="niCARdipine" class="common-med-btn">niCARdipine</button>
+                                <button type="button" data-med="nitroglycerin" class="common-med-btn">Nitroglycerin</button>
+                                <button type="button" data-med="norepinephrine" class="common-med-btn">Norepinephrine</button>
+                                <button type="button" data-med="amiodarone" class="common-med-btn">Amiodarone</button>
                             </div>
                         </div>
                         <div><span class="qe-eyebrow">GI / Nausea / Resp / Other</span>
                             <div class="qe-chiprow">
-                                <button onclick="selectDrug('Ondansetron')" class="common-med-btn">Ondansetron</button>
-                                <button onclick="selectDrug('Pantoprazole')" class="common-med-btn">Pantoprazole</button>
-                                <button onclick="selectDrug('Albuterol')" class="common-med-btn">Albuterol</button>
-                                <button onclick="selectDrug('Enoxaparin')" class="common-med-btn is-high-alert">Enoxaparin</button>
-                                <button onclick="selectDrug('Warfarin')" class="common-med-btn is-high-alert">Warfarin</button>
-                                <button onclick="selectDrug('Metformin')" class="common-med-btn">Metformin</button>
-                                <button onclick="selectDrug('Levothyroxine')" class="common-med-btn">Levothyroxine</button>
-                                <button onclick="selectDrug('Diphenhydramine')" class="common-med-btn">Diphenhydramine</button>
-                                <button onclick="selectDrug('Lorazepam')" class="common-med-btn">Lorazepam</button>
+                                <button type="button" data-med="ondansetron" class="common-med-btn">Ondansetron</button>
+                                <button type="button" data-med="pantoprazole" class="common-med-btn">Pantoprazole</button>
+                                <button type="button" data-med="albuterol" class="common-med-btn">Albuterol</button>
+                                <button type="button" data-med="enoxaparin" class="common-med-btn">Enoxaparin</button>
+                                <button type="button" data-med="warfarin" class="common-med-btn">Warfarin</button>
+                                <button type="button" data-med="metFORMIN" class="common-med-btn">metFORMIN</button>
+                                <button type="button" data-med="levothyroxine" class="common-med-btn">Levothyroxine</button>
+                                <button type="button" data-med="diphenhydrAMINE" class="common-med-btn">diphenhydrAMINE</button>
+                                <button type="button" data-med="LORazepam" class="common-med-btn">LORazepam</button>
                             </div>
                         </div>
                     </div>
@@ -2726,14 +2736,14 @@
                                 <option value="Affected area">Affected area</option>
                             </optgroup>
                             <optgroup label="Ophthalmic" class="site-eye">
-                                <option value="OD (right eye)">OD (right eye)</option>
-                                <option value="OS (left eye)">OS (left eye)</option>
-                                <option value="OU (both eyes)">OU (both eyes)</option>
+                                <option value="right eye">Right eye</option>
+                                <option value="left eye">Left eye</option>
+                                <option value="both eyes">Both eyes</option>
                             </optgroup>
                             <optgroup label="Otic" class="site-ear">
-                                <option value="AD (right ear)">AD (right ear)</option>
-                                <option value="AS (left ear)">AS (left ear)</option>
-                                <option value="AU (both ears)">AU (both ears)</option>
+                                <option value="right ear">Right ear</option>
+                                <option value="left ear">Left ear</option>
+                                <option value="both ears">Both ears</option>
                             </optgroup>
                         </select>
                     </div>
@@ -4391,6 +4401,8 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <!-- Shared smart-phrase catalog + seed/sync helpers -->
     <script src="/shared/smart-phrases.js"></script>
+    <script src="/shared/med-formulary.js"></script>
+    <script src="/shared/med-search.js"></script>
 
     <script>
         function jumpToSection(id) {
@@ -6190,6 +6202,7 @@
                 var el = document.getElementById(id);
                 if (el) el.value = '';
             });
+            if (typeof renderTypicalOrders === 'function') renderTypicalOrders(null);
             var adminSt = document.getElementById('medAdminStatus');
             if (adminSt) adminSt.value = 'Given';
             var holdReason = document.getElementById('medHoldReason');
@@ -7131,6 +7144,9 @@
         const HIGH_ALERT_IV_ROUTES = ['IV', 'IV Push', 'IVPB'];
 
         function isHighAlertMed(name, route) {
+            // shared/med-search.js: the formulary's per-drug ISMP flag (route
+            // aware), then ISMP class lists; the lists above are the fallback
+            if (window.BsnMeds) return BsnMeds.isHighAlert(String(name || ''), route || '');
             const n = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
             if (!n) return false;
             if (HIGH_ALERT_MEDS.some(kw => n.includes(kw))) return true;
@@ -7197,6 +7213,11 @@
         (function() {
             const mn = document.getElementById('medName');
             if (mn) mn.addEventListener('input', checkHighAlert);
+            // Typed a different name after a pick: its typical orders no longer apply
+            if (mn) mn.addEventListener('input', function () {
+                const box = document.getElementById('medTypicalOrders');
+                if (box && !box.hidden && typeof renderTypicalOrders === 'function') renderTypicalOrders(null);
+            });
         })();
 
         // ========== LINE TYPE CHANGE — dynamic status + IV assessment ==========
@@ -7411,7 +7432,8 @@
                     }
                 }
                 const list = raw ? JSON.parse(raw) : [];
-                return Array.isArray(list) ? list.filter(n => typeof n === 'string' && n.trim()) : [];
+                // Old RxNav picks such as "Lasix Pill" or "Zofran Oral Product" are dropped
+                return Array.isArray(list) ? list.filter(n => typeof n === 'string' && n.trim() && !/\b(pill|product|cartridge|injectable|oral liquid)\b/i.test(n)).slice(0, 8) : [];
             } catch (e) {
                 return [];
             }
@@ -7459,245 +7481,107 @@
             showToast('Recent medications cleared.', 'info');
         }
 
-        // Drug Autocomplete using NIH RxNav API
-        let drugSearchTimeout = null;
+        // Medication search: shared/med-search.js (Dec 2026). The checked
+        // formulary first, then current prescribable RxNorm names; spelling
+        // suggestions only when nothing matches. Free typing is always kept.
         const drugDropdown = document.getElementById('drugDropdown');
         const medNameInput = document.getElementById('medName');
-
-        if (medNameInput && drugDropdown) medNameInput.addEventListener('input', function() {
-            const query = this.value.trim();
-
-            // Clear previous timeout
-            if (drugSearchTimeout) {
-                clearTimeout(drugSearchTimeout);
-            }
-
-            // Hide dropdown if query is too short
-            if (query.length < 2) {
-                drugDropdown.classList.remove('show');
-                return;
-            }
-
-            // Show loading
-            drugDropdown.innerHTML = '<div class="drug-loading">Searching...</div>';
-            drugDropdown.classList.add('show');
-
-            // Debounce the search (wait 300ms after typing stops)
-            drugSearchTimeout = setTimeout(() => {
-                searchDrugs(query);
-            }, 300);
-        });
-
-        // Common drugs list for prioritization
-        const COMMON_DRUGS = [
-            'acetaminophen', 'ibuprofen', 'aspirin', 'morphine', 'hydrocodone', 'oxycodone',
-            'lisinopril', 'metoprolol', 'amlodipine', 'atorvastatin', 'metformin', 'levothyroxine',
-            'albuterol', 'furosemide', 'warfarin', 'heparin', 'insulin', 'ondansetron',
-            'diphenhydramine', 'lorazepam', 'pantoprazole', 'omeprazole', 'gabapentin',
-            'prednisone', 'azithromycin', 'amoxicillin', 'ciprofloxacin', 'cephalexin',
-            'hydrochlorothiazide', 'losartan', 'simvastatin', 'clopidogrel', 'carvedilol'
-        ];
-
-        function isCommonDrug(name) {
-            const lowerName = name.toLowerCase();
-            return COMMON_DRUGS.some(common => lowerName.includes(common) || common.includes(lowerName));
+        if (medNameInput && drugDropdown && window.BsnMeds) {
+            BsnMeds.attach(medNameInput, drugDropdown, {
+                itemClass: 'drug-item', msgClass: 'drug-loading', showClass: 'show',
+                onPick: function (r) { selectDrug(r); }
+            });
         }
 
-        // Stale-response guard + per-session cache for RxNav lookups. A response
-        // is ignored if the student has since typed something else, picked a
-        // drug (selectDrug replaces the text) or cleared the field.
-        const _drugCache = new Map();
-        let _lastDrugItems = [];
-        function _drugQueryIsStale(query) {
-            return !medNameInput || medNameInput.value.trim() !== query;
-        }
-        function renderDrugItems(items) {
-            _lastDrugItems = items;
-            if (items.length === 0) {
-                drugDropdown.innerHTML = '<div class="drug-loading">No matches found. You can still type manually.</div>';
-            } else {
-                // RxNav text is third-party data: escape it, and pass the name by
-                // index instead of splicing it into the onclick attribute.
-                drugDropdown.innerHTML = items.map((drug, i) => {
-                    const isCommon = isCommonDrug(drug.generic);
-                    const star = isCommon ? '<span style="color: #f59e0b; margin-right: 4px;">⭐</span>' : '';
-                    return `<div class="drug-item" onclick="selectDrug(_lastDrugItems[${i}].generic)">${star}${escapeHtml(drug.display)}</div>`;
-                }).join('');
-            }
-            drugDropdown.classList.add('show');
-        }
+        const MED_DOSE_PH = (document.getElementById('medDose') || {}).placeholder || 'e.g., 10 mg';
+        const MED_IND_PH = (document.getElementById('medIndication') || {}).placeholder || '';
 
-        async function searchDrugs(query) {
-            const cacheKey = query.toLowerCase();
-            if (_drugCache.has(cacheKey)) {
-                if (!_drugQueryIsStale(query)) renderDrugItems(_drugCache.get(cacheKey));
-                return;
-            }
-            try {
-                // 1. Spelling suggestions + approximate term in parallel
-                const [spellData, approxData] = await Promise.all([
-                    fetch(`https://rxnav.nlm.nih.gov/REST/spellingsuggestions.json?name=${encodeURIComponent(query)}`).then(r => r.json()),
-                    fetch(`https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=${encodeURIComponent(query)}&maxEntries=10`).then(r => r.json())
-                ]);
-                if (_drugQueryIsStale(query)) return; // skip the second round of lookups
-
-                // Collect unique rxcuis from approximate term (with best candidate name)
-                const rxcuiMap = new Map();
-                if (approxData.approximateGroup?.candidate) {
-                    approxData.approximateGroup.candidate.forEach(c => {
-                        if (c.rxcui && c.name && !rxcuiMap.has(c.rxcui)) {
-                            rxcuiMap.set(c.rxcui, c.name);
-                        }
-                    });
-                }
-
-                // Collect spelling suggestions
-                const spellNames = spellData.suggestionGroup?.suggestionList?.suggestion || [];
-
-                // 2. Look up brand/generic mapping for rxcuis in parallel
-                const rxcuis = Array.from(rxcuiMap.keys()).slice(0, 6);
-                const relatedResults = rxcuis.length > 0 ? await Promise.all(
-                    rxcuis.map(id =>
-                        fetch(`https://rxnav.nlm.nih.gov/REST/rxcui/${id}/related.json?tty=BN+IN`)
-                            .then(r => r.json()).catch(() => null)
-                    )
-                ) : [];
-
-                // Build generic→brands map from related lookups
-                const genericToBrand = new Map();
-                relatedResults.forEach(data => {
-                    if (!data?.relatedGroup?.conceptGroup) return;
-                    let generic = '';
-                    const brands = new Set();
-                    data.relatedGroup.conceptGroup.forEach(g => {
-                        if (g.tty === 'IN' && g.conceptProperties)
-                            g.conceptProperties.forEach(p => { if (p.name) generic = p.name; });
-                        if (g.tty === 'BN' && g.conceptProperties)
-                            g.conceptProperties.forEach(p => { if (p.name) brands.add(p.name); });
-                    });
-                    if (generic && !genericToBrand.has(generic.toLowerCase())) {
-                        genericToBrand.set(generic.toLowerCase(), { generic, brands });
-                    }
-                });
-
-                // 3. Build deduplicated results
-                const results = new Map();
-
-                // Add resolved generic+brand entries first
-                genericToBrand.forEach((val, key) => {
-                    const brand = val.brands.size > 0 ? Array.from(val.brands)[0] : '';
-                    const display = brand ? `${val.generic} (${brand})` : val.generic;
-                    results.set(key, { display, generic: val.generic });
-                });
-
-                // Add unresolved approx candidates (e.g. obsolete brands like Zofran)
-                rxcuiMap.forEach((name) => {
-                    const key = name.toLowerCase();
-                    if (results.has(key)) return;
-                    // Skip if this name is already listed as a brand in resolved results
-                    let isBrand = false;
-                    genericToBrand.forEach(val => { if (val.brands.has(name)) isBrand = true; });
-                    if (isBrand) return;
-                    // Skip verbose dose-form names like "ondansetron 4 MG Oral Tablet"
-                    if (/\d+\s*(MG|ML|MCG|%)/i.test(name)) return;
-                    results.set(key, { display: name, generic: name });
-                });
-
-                // Add remaining spelling suggestions
-                spellNames.slice(0, 8).forEach(s => {
-                    const key = s.toLowerCase();
-                    if (!results.has(key)) {
-                        results.set(key, { display: s, generic: s });
-                    }
-                });
-
-                // Build dropdown with common drugs prioritized
-                let items = Array.from(results.values());
-
-                // Sort: common drugs first, then alphabetically
-                items.sort((a, b) => {
-                    const aIsCommon = isCommonDrug(a.generic);
-                    const bIsCommon = isCommonDrug(b.generic);
-
-                    if (aIsCommon && !bIsCommon) return -1;
-                    if (!aIsCommon && bIsCommon) return 1;
-
-                    // Both common or both uncommon - sort alphabetically
-                    return a.generic.toLowerCase().localeCompare(b.generic.toLowerCase());
-                });
-
-                items = items.slice(0, 12);
-
-                _drugCache.set(cacheKey, items);
-                if (_drugQueryIsStale(query)) return; // a newer query / pick superseded this
-                renderDrugItems(items);
-            } catch (error) {
-                console.error('Drug search error:', error);
-                if (_drugQueryIsStale(query)) return;
-                drugDropdown.innerHTML = '<div class="drug-loading">Search unavailable. Type manually.</div>';
-            }
-        }
-
-        const DRUG_DEFAULTS = {
-            'Acetaminophen':   { route: 'PO', freq: 'q6h', dose: '650 mg', indication: 'pain/fever' },
-            'Ibuprofen':       { route: 'PO', freq: 'q6h', dose: '400 mg', indication: 'pain/inflammation' },
-            'Morphine':        { route: 'IV Push', freq: 'PRN', dose: '2-4 mg', indication: 'pain' },
-            'Hydromorphone':   { route: 'IV Push', freq: 'PRN', dose: '0.5-1 mg', indication: 'pain' },
-            'Oxycodone':       { route: 'PO', freq: 'PRN', dose: '5 mg', indication: 'pain' },
-            'Ketorolac':       { route: 'IV Push', freq: 'q6h', dose: '15-30 mg', indication: 'pain' },
-            'Lisinopril':      { route: 'PO', freq: 'Daily', dose: '10 mg', indication: 'HTN' },
-            'Metoprolol':      { route: 'PO', freq: 'BID', dose: '25 mg', indication: 'HTN/HR control' },
-            'Amlodipine':      { route: 'PO', freq: 'Daily', dose: '5 mg', indication: 'HTN' },
-            'Losartan':        { route: 'PO', freq: 'Daily', dose: '50 mg', indication: 'HTN' },
-            'Furosemide':      { route: 'IV', freq: 'BID', dose: '40 mg', indication: 'fluid overload' },
-            'Carvedilol':      { route: 'PO', freq: 'BID', dose: '12.5 mg', indication: 'HF/HTN' },
-            'Heparin':         { route: 'IV', freq: 'Continuous', indication: 'anticoagulation' },
-            'Insulin (Regular)': { route: 'IV', freq: 'Continuous', indication: 'hyperglycemia' },
-            'Insulin (Lispro)': { route: 'SubQ', freq: 'PRN', indication: 'blood glucose coverage' },
-            'Nicardipine':     { route: 'IV', freq: 'Continuous', indication: 'HTN emergency' },
-            'Nitroglycerin':   { route: 'IV', freq: 'Continuous', indication: 'chest pain/HTN' },
-            'Norepinephrine':  { route: 'IV', freq: 'Continuous', indication: 'hypotension/shock' },
-            'Amiodarone':      { route: 'IV', freq: 'Once', dose: '150 mg', indication: 'arrhythmia' },
-            'Ondansetron':     { route: 'IV Push', freq: 'PRN', dose: '4 mg', indication: 'nausea' },
-            'Pantoprazole':    { route: 'IV', freq: 'Daily', dose: '40 mg', indication: 'GI prophylaxis' },
-            'Albuterol':       { route: 'Inhaled', freq: 'PRN', dose: '2.5 mg neb', indication: 'bronchospasm' },
-            'Enoxaparin':      { route: 'SubQ', freq: 'q12h', dose: '40 mg', indication: 'DVT prophylaxis' },
-            'Warfarin':        { route: 'PO', freq: 'Daily', dose: '5 mg', indication: 'anticoagulation' },
-            'Metformin':       { route: 'PO', freq: 'BID', dose: '500 mg', indication: 'hyperglycemia' },
-            'Levothyroxine':   { route: 'PO', freq: 'Daily', dose: '50 mcg', indication: 'hypothyroidism' },
-            'Diphenhydramine': { route: 'PO', freq: 'PRN', dose: '25 mg', indication: 'allergic reaction' },
-            'Lorazepam':       { route: 'PO', freq: 'PRN', dose: '0.5-1 mg', indication: 'anxiety' }
-        };
-
-        // RxNav returns lowercase generic names ('metoprolol'); the table keys are capitalised
-        const DRUG_DEFAULTS_LC = Object.fromEntries(Object.entries(DRUG_DEFAULTS).map(([k, v]) => [k.toLowerCase(), v]));
-
-        function selectDrug(drugName) {
-            medNameInput.value = drugName;
+        // Picking a drug fills the name only. Typical orders (from the
+        // formulary) are offered as chips; tapping one fills dose, route and
+        // frequency, which the student then matches to the actual order.
+        function selectDrug(arg) {
+            const r = (arg && typeof arg === 'object') ? arg
+                : (window.BsnMeds ? BsnMeds.resultFor(String(arg || '')) : { label: String(arg || ''), entry: null });
+            medNameInput.value = r.label;
             drugDropdown.classList.remove('show');
-            saveMedRecent(drugName);
+            saveMedRecent(r.label);
             renderMedRecents();
             updateClearButton();
-
-            // Apply defaults for known drugs
-            const defaults = DRUG_DEFAULTS[drugName] || DRUG_DEFAULTS_LC[String(drugName || '').toLowerCase()];
-            if (defaults) {
-                if (defaults.route) {
-                    document.getElementById('medRoute').value = defaults.route;
-                    onMedRouteChange();
-                }
-                if (defaults.freq) document.getElementById('medFreq').value = defaults.freq;
-                if (defaults.dose) document.getElementById('medDose').placeholder = defaults.dose + ' (typical)';
-                if (defaults.indication) document.getElementById('medIndication').placeholder = defaults.indication + ' (typical)';
-            }
+            renderTypicalOrders(r);
             checkHighAlert();
             document.getElementById('medDose').focus();
         }
+
+        function renderTypicalOrders(r) {
+            const box = document.getElementById('medTypicalOrders');
+            const doseEl = document.getElementById('medDose');
+            const indEl = document.getElementById('medIndication');
+            if (doseEl) doseEl.placeholder = MED_DOSE_PH;
+            if (indEl) indEl.placeholder = MED_IND_PH;
+            if (!box) return;
+            box.innerHTML = '';
+            box.hidden = true;
+            const e = r && r.entry;
+            if (!e || !e.o || !e.o.length || !window.BsnMeds) return;
+            const first = BsnMeds.parseOrder(e.o[0]);
+            if (doseEl && first.dose) doseEl.placeholder = first.dose + ' (typical)';
+            const label = document.createElement('span');
+            label.className = 'med-typical-label';
+            label.textContent = 'Typical orders (tap to fill, then match the actual order):';
+            box.appendChild(label);
+            e.o.forEach(function (o) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'med-typical-chip';
+                b.textContent = o;
+                b.addEventListener('click', function () { applyTypicalOrder(o); });
+                box.appendChild(b);
+            });
+            box.hidden = false;
+        }
+
+        function applyTypicalOrder(order) {
+            const p = BsnMeds.parseOrder(order);
+            const doseEl = document.getElementById('medDose');
+            const routeEl = document.getElementById('medRoute');
+            const freqEl = document.getElementById('medFreq');
+            // Each tap sets all three fields, so a second chip never keeps the first one's values
+            if (doseEl) { doseEl.value = p.dose; doseEl.dispatchEvent(new Event('input', { bubbles: true })); }
+            if (routeEl && p.route && Array.from(routeEl.options).some(o => o.value === p.route)) {
+                routeEl.value = p.route;
+                onMedRouteChange();
+            }
+            if (freqEl) freqEl.value = (p.freq && Array.from(freqEl.options).some(o => o.value === p.freq)) ? p.freq : '';
+            // Timing or limits the fields cannot hold ("q5min, max 3 doses"): fill
+            // it if empty or if an earlier chip filled it
+            const prn = document.getElementById('medPrnParams');
+            if (prn && (!prn.value.trim() || prn.dataset.fromTypical === prn.value)) {
+                prn.value = (p.freq === 'PRN' && p.rest) ? p.rest.replace(/^PRN\s*/i, '') : '';
+                prn.dataset.fromTypical = prn.value;
+            }
+            checkHighAlert();
+            showToast('Filled from a typical order. Match it to the actual order.', 'info');
+        }
+
+        (function wireCommonMeds() {
+            document.querySelectorAll('#commonMedsList [data-med]').forEach(function (b) {
+                const name = b.getAttribute('data-med');
+                if (window.BsnMeds) {
+                    const e = BsnMeds.entryFor(name);
+                    if (e && e.ha) {
+                        b.classList.add('is-high-alert');
+                        b.title = e.ha === 'all' ? 'ISMP high-alert medication' : e.ha === 'inj' ? 'ISMP high-alert as an injection' : 'ISMP high-alert when given IV';
+                    }
+                }
+                b.addEventListener('click', function () { selectDrug(name); });
+            });
+        })();
 
         // Clear medication name input
         function clearMedNameInput() {
             if (medNameInput) {
                 medNameInput.value = '';
+                renderTypicalOrders(null);
                 medNameInput.focus();
                 drugDropdown.classList.remove('show');
                 updateClearButton();
