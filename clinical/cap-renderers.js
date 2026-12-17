@@ -71,11 +71,17 @@
         const type = opts.type ? ' type="' + opts.type + '"' : '';
         const min = opts.min != null ? ' min="' + opts.min + '"' : '';
         const max = opts.max != null ? ' max="' + opts.max + '"' : '';
+        // opts.suggest: typed entry with these as suggestions (a <datalist>)
+        const listId = opts.suggest ? 'capList_' + String(key).replace(/[^\w-]/g, '_') : '';
+        const list = listId ? ' list="' + listId + '" autocomplete="off"' : '';
+        const datalist = listId ? '<datalist id="' + listId + '">' +
+            opts.suggest.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('') +
+            '</datalist>' : '';
         const ctl = tag === 'textarea'
             ? '<textarea data-cap-field="' + esc(key) + '" rows="' + rows + '"' + placeholder + ' class="cap-tf"></textarea>'
             : tag === 'select'
                 ? '<select data-cap-field="' + esc(key) + '" class="cap-tf">' + (opts.optionsHtml || '') + '</select>'
-                : '<input data-cap-field="' + esc(key) + '"' + type + min + max + placeholder + ' class="cap-tf">';
+                : '<input data-cap-field="' + esc(key) + '"' + type + min + max + placeholder + list + ' class="cap-tf">' + datalist;
         return '<div class="cap-field">' +
             '<label class="cap-label">' + esc(label) + '</label>' + ctl +
         '</div>';
@@ -237,13 +243,11 @@
                 field('Course', 'course', { tag: 'input' }) +
                 field('Instructor', 'instructor', { tag: 'input' }) +
                 field('Clinical Site', 'site', { tag: 'input' }) +
-                field('Shift', 'shift', { tag: 'select', optionsHtml:
-                    '<option value="">—</option>' +
-                    '<option>AM (0700-1500)</option>' +
-                    '<option>PM (1500-2300)</option>' +
-                    '<option>NOC (2300-0700)</option>' +
-                    '<option>8-hour</option>' +
-                    '<option>12-hour</option>'
+                // Typed, so any shift fits (e.g. 0630-1900); the old
+                // choices are suggestions and saved values still load.
+                field('Shift', 'shift', { tag: 'input',
+                    placeholder: 'e.g. 0700-1900 (12-hour)',
+                    suggest: ['AM (0700-1500)', 'PM (1500-2300)', 'NOC (2300-0700)', '8-hour', '12-hour']
                 }) +
             '</div>' +
             '<h4 class="cap-subhead">' + Who() + '</h4>' +
