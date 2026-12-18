@@ -1,6 +1,6 @@
 // BendBSN Service Worker
 // Version-based cache name for proper cache invalidation
-const CACHE_VERSION = 'v265';
+const CACHE_VERSION = 'v266';
 const CACHE_NAME = `bendbsn-${CACHE_VERSION}`;
 
 // Development mode - set to true to bypass all caching
@@ -21,6 +21,7 @@ const OFFLINE_URLS = [
     '/clinical/cap-renderers.js',
     '/clinical/cap-pdf.js',
     '/clinical/cap-check.js',
+    '/shared/vendor/jspdf-2.5.1.umd.min.js', // packet PDF export, offline (same build as the CDN copy)
     '/clinical/packet/',
     '/clinical/standalone/',
     '/apa/',

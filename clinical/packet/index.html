@@ -141,6 +141,7 @@
             scrollbar-width: thin;
         }
         .cap-tab {
+            position: relative; /* holds its .cap-sr text inside the scrolling bar */
             flex: none;
             display: inline-flex; align-items: center; gap: 8px;
             min-height: 36px;
@@ -163,12 +164,69 @@
             box-shadow: inset 0 0 0 2px var(--clx-current-edge);
         }
         .cap-tab-icon { display: none; }
+        /* Short tab names in the scrolling bar, full names in the rail (880px+) */
+        .cap-tab-full { display: none; }
+        /* "Has entries" dot after the tab name (renderTabs / markTab) */
+        .cap-tab-dot {
+            flex: none;
+            width: 7px; height: 7px;
+            margin-left: auto;
+            border-radius: 50%;
+            background: var(--clx-accent);
+        }
+        .cap-tab-dot[hidden] { display: none; }
+        .cap-sr {
+            position: absolute !important;
+            width: 1px; height: 1px;
+            padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0, 0, 0, 0);
+            white-space: nowrap; border: 0;
+        }
+        /* "X of N started", beside the save chip */
+        .cap-progress {
+            font-size: var(--cap-type-sm);
+            color: var(--clx-text-muted);
+            white-space: nowrap;
+        }
+        .cap-progress[hidden] { display: none; }
+
+        /* Previous / Next section, under the module */
+        .cap-pager {
+            max-width: 1080px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 0 20px 80px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+        }
+        .cap-pager[hidden] { display: none; }
+        .cap-pager-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            min-height: var(--cap-ctl-h);
+            max-width: 100%;
+            padding: 0 16px;
+            font: inherit; font-size: var(--cap-type-base); font-weight: 600; line-height: 1.25;
+            color: var(--clx-text-primary);
+            background: var(--clx-bg-surface);
+            border: 1px solid var(--clx-border-field);
+            border-radius: var(--cap-radius-ctl);
+            cursor: pointer;
+            text-align: left;
+        }
+        .cap-pager-btn:hover { background: var(--clx-bg-hover); }
+        .cap-pager-btn.next { margin-left: auto; }
+        .cap-pager-btn.primary {
+            color: var(--clx-accent-text);
+            background: var(--clx-accent);
+            border-color: var(--clx-accent);
+        }
+        .cap-pager-btn.primary:hover { background: var(--clx-accent-hover); border-color: var(--clx-accent-hover); }
+        .cap-pager-btn:disabled { opacity: 0.6; cursor: progress; }
 
         /* Tab content */
         .cap-content {
             max-width: 1080px;
             margin: 0 auto;
-            padding: 24px 20px 80px;
+            padding: 24px 20px 24px; /* the pager below adds the bottom room */
             width: 100%;
             flex: 1;
         }
@@ -265,6 +323,17 @@
             padding-left: 58px; /* checkbox + icon: lines up with the module name */
         }
         .cap-drawer-page .cap-drawer-print { padding-left: 32px; }
+        /* Compact row: the module name and a small "PDF: Include" link */
+        .cap-drawer-row.compact { flex-wrap: nowrap; }
+        .cap-drawer-row.compact .cap-drawer-toggle { flex: 1 1 auto; }
+        .cap-drawer-print.compact, .cap-drawer-page .cap-drawer-print.compact { flex: none; padding-left: 0; }
+        .cap-print-more {
+            font: inherit; font-size: 11.5px; line-height: 1.2; white-space: nowrap;
+            color: var(--clx-text-muted, #718096);
+            background: none; border: 1px solid transparent; border-radius: 5px;
+            padding: 3px 6px; cursor: pointer;
+        }
+        .cap-print-more:hover { color: var(--clx-text-primary, #1a3a5c); border-color: var(--clx-border, #d1dce8); }
         .cap-print-lbl {
             flex: none;
             font-size: 10.5px; font-weight: 700;
@@ -289,9 +358,9 @@
             padding: 5px 8px !important;
         }
         .cap-drawer input.cap-print-reason[hidden] { display: none; }
-        /* Course profile line at the top of the drawer */
+        /* Course profile line at the bottom of the drawer */
         .cap-drawer-profile {
-            margin: 10px 18px 6px;
+            margin: 14px 18px 10px;
             padding: 10px 12px;
             border: 1px solid var(--clx-border, #d1dce8);
             border-radius: 6px;
@@ -424,6 +493,14 @@
             overflow-wrap: anywhere;
         }
         .cap-check-notes .cap-link-btn { margin-left: 6px; font-size: 12px; white-space: nowrap; }
+        .cap-check-notes .cap-check-see { color: var(--clx-text-muted, #718096); }
+        .cap-check-row:focus { outline: none; }
+        .cap-check-row:focus-visible { outline: 2px solid var(--clx-accent, #0f7490); outline-offset: -2px; }
+        /* Before anything is entered the count is a to-do, not an alarm */
+        .cap-check-badge.quiet {
+            background: var(--clx-bg-surface-2, #f7f9fc); color: var(--clx-text-secondary, #4a5568);
+            border-color: var(--clx-border, #d1dce8);
+        }
         .cap-check-issues { padding: 2px 18px 6px; }
         .cap-check-issue {
             display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px;
@@ -552,20 +629,49 @@
         .cap-omega-label { width: 110px; font-weight: 600; color: var(--clx-text-primary, #1a3a5c); }
         .cap-omega-table textarea { border: none; padding: 4px; resize: vertical; min-height: 32px; background: transparent; }
 
-        /* Medications table */
+        /* Medications table: fixed layout with set column widths (R.meds
+           COL_W), so it fits the panel on a laptop with no sideways scroll
+           and the row × stays in view. Phones get cards (below). */
         .cap-meds-wrap { overflow-x: auto; }
-        .cap-meds-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 700px; }
+        .cap-meds-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
         .cap-meds-table th, .cap-meds-table td {
             padding: 6px; border: 1px solid var(--clx-border, #d1dce8); vertical-align: top;
         }
+        /* beats clinical-ui's table padding and no-wrap headers, which are
+           what pushed the table past the panel */
+        .cap-meds-table thead th { white-space: normal !important; padding: 8px !important; overflow-wrap: break-word; }
+        .cap-meds-table td { padding: 6px !important; }
         .cap-meds-table th {
             background: var(--clx-bg-surface-2, #f7f9fc); font-weight: 700;
             color: var(--clx-accent, #0f7490); font-size: 11.5px;
             text-align: left;
         }
         .cap-meds-table th small { font-weight: 400; color: var(--clx-text-secondary, #4a5568); display: block; margin-top: 2px; }
-        .cap-meds-table textarea { border: none; padding: 4px; resize: vertical; min-height: 36px; font-size: 12px; background: transparent; width: 100%; box-sizing: border-box; }
-        .cap-meds-del { width: 36px; text-align: center; }
+        /* boxes grow to their text (autoGrow), so no resize grip */
+        .cap-meds-table textarea { border: none; padding: 6px 8px !important; resize: none; overflow: hidden; min-height: 36px; font-size: 12px; background: transparent; width: 100%; box-sizing: border-box; }
+        .cap-meds-table td.cap-meds-del, .cap-meds-table th.cap-meds-del { padding: 6px 0 !important; text-align: center; }
+        /* Phones: one card per medication, each box labelled (as Labs) */
+        @media (max-width: 600px) {
+            .cap-meds-wrap { overflow: visible; }
+            .cap-meds-table, .cap-meds-table tbody, .cap-meds-table tr,
+            .cap-meds-table td { display: block; width: auto !important; box-sizing: border-box; }
+            .cap-meds-table thead { display: none; }
+            .cap-meds-table tbody tr {
+                position: relative;
+                border: 1px solid var(--clx-border, #d1dce8); border-radius: 6px;
+                padding: 8px 10px; margin-bottom: 10px; background: var(--clx-bg-surface, #fff);
+            }
+            .cap-meds-table td { border: none !important; padding: 3px 0 !important; }
+            .cap-meds-table tbody tr td, .cap-meds-table tbody tr:hover td { background: transparent !important; }
+            .cap-meds-table td[data-label]::before {
+                content: attr(data-label); display: block; margin-bottom: 2px;
+                font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+                color: var(--clx-text-secondary, #4a5568);
+            }
+            .cap-meds-table textarea { border: 1px solid var(--clx-border, #d1dce8) !important; }
+            .cap-meds-table td:first-child { padding-right: 40px !important; }
+            .cap-meds-table td.cap-meds-del { position: absolute; top: 4px; right: 4px; padding: 0 !important; }
+        }
         /* Medication search (cap-med-search.js) */
         .cap-meds-search { margin: 0 0 12px; }
         .cap-medsearch-box { position: relative; max-width: 520px; }
@@ -871,7 +977,49 @@
         }
         .cap-h2t-item.sub > .cap-h2t-lbl::before { content: '\27F6\00a0'; color: var(--clx-text-muted, #718096); font-weight: 400; }
         .cap-h2t-grouplbl { padding-top: 2px; margin: 4px 0 4px; }
-        .cap-h2t-tf { min-height: 34px; padding: 6px 8px; resize: vertical; overflow: hidden; }
+        /* boxes grow to their text (grow() in R.headToToe), so no resize grip */
+        .cap-h2t-tf { min-height: 34px; padding: 6px 8px; resize: none; overflow: hidden; }
+        .cap-h2t-unit { padding-top: 8px; font-size: 12px; color: var(--clx-text-muted, #718096); }
+        /* Region links at the top of Head-to-Toe; pinned under the editor head
+           from 880px (--cap-sticky-h is kept up to date by the page) */
+        .cap-h2t-jump {
+            display: flex; flex-wrap: wrap; gap: 4px 6px;
+            margin: 0 0 12px; padding: 6px 0;
+            background: var(--clx-bg-surface, #fff);
+        }
+        .cap-h2t-jumplink {
+            display: inline-flex; align-items: center; gap: 5px;
+            min-height: 30px; padding: 3px 10px;
+            font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.2;
+            color: var(--clx-text-secondary, #4a5568);
+            background: var(--clx-bg-surface-2, #f7f9fc);
+            border: 1px solid var(--clx-border, #d1dce8); border-radius: 999px;
+            cursor: pointer;
+        }
+        .cap-h2t-jumplink:hover { color: var(--clx-text-primary, #1a3a5c); background: var(--clx-bg-hover, #eef2ef); }
+        .cap-h2t-jumplink.has-data { color: var(--clx-text-primary, #1a3a5c); }
+        .cap-h2t-jumpdot { width: 7px; height: 7px; border-radius: 50%; background: var(--clx-accent, #0f7490); flex: none; }
+        .cap-h2t-jumpdot[hidden] { display: none; }
+        .cap-h2t-region > h4:focus { outline: none; }
+        .cap-h2t-region > h4:focus-visible { outline: 2px solid var(--clx-accent, #0f7490); outline-offset: 2px; }
+        /* Keyboard focus (e.g. Shift+Tab) scrolls a control to below the
+           pinned head, not in behind it (WCAG 2.4.11) */
+        html { scroll-padding-top: calc(var(--cap-sticky-h, 61px) + 8px); }
+        @media screen and (min-width: 880px) {
+            /* overflow:clip still clips the rounded corners but, unlike hidden,
+               lets the link row stick to the window */
+            .cap-panel:has(.cap-h2t-jump) { overflow: clip; }
+            .cap-h2t-jump {
+                position: sticky; top: var(--cap-sticky-h, 61px); z-index: 5;
+                margin: 0 -16px 12px; padding: 8px 16px;
+                border-bottom: 1px solid var(--clx-border, #d1dce8);
+            }
+            /* ...and below the pinned link row too, while it is pinned.
+               --cap-h2t-jump-h is kept up to date by the H2T renderer. */
+            html:has(.cap-h2t-jump) {
+                scroll-padding-top: calc(var(--cap-sticky-h, 61px) + var(--cap-h2t-jump-h, 47px) + 8px);
+            }
+        }
         .cap-h2t-checks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
         .cap-h2t-chk {
             display: inline-flex; align-items: center; gap: 6px;
@@ -1054,6 +1202,20 @@
         .cap-sum-table tr.cap-sum-total td, .cap-sum-table tr.cap-sum-total th { font-weight: 700; }
         .cap-sum-table tr.cap-sum-total > * { border-top: 2px solid var(--clx-border-field); }
         .cap-band-table { width: auto; min-width: 240px; margin-top: 12px; }
+        /* Risk bands, once, under the Total bar (Morse, Braden, Hendrich, Mini-Cog) */
+        .cap-scale-legend { margin: 6px 0 0; font-weight: 600; color: var(--clx-text-secondary, #4a5568); }
+        /* "Compare assessments": the all-columns grid, closed until opened */
+        .cap-compare {
+            margin-top: 14px; border: 1px solid var(--clx-border, #d1dce8); border-radius: 6px;
+            background: var(--clx-bg-surface, #fff);
+        }
+        .cap-compare > summary {
+            cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 700;
+            color: var(--clx-text-primary, #1a3a5c);
+        }
+        .cap-compare[open] > summary { border-bottom: 1px solid var(--clx-border, #d1dce8); }
+        .cap-compare-n { font-weight: 400; color: var(--clx-text-muted, #718096); }
+        .cap-compare > .cap-sum-wrap { margin: 0; border: 0; border-radius: 0 0 6px 6px; }
 
         /* Braden option cards: the radio is visually hidden, the card shows focus */
         .cap-braden-opt { position: relative; }
@@ -1068,6 +1230,52 @@
             background: var(--clx-bg-surface, #fff); color: var(--clx-text-primary, #1a3a5c);
         }
         .cap-word-opt input { accent-color: var(--clx-accent, #0f7490); width: 18px; height: 18px; }
+        .cap-mc-none { align-self: center; }
+        .cap-mc-recall { margin: 8px 0 0; font-size: 13px; color: var(--clx-text-secondary, #4a5568); }
+        /* Keep the total's legend apart from the Notes label below it */
+        #capMinicogScore { margin-bottom: 14px; }
+
+        /* Quick-fill chips (Head-to-Toe, Mini-Cog "None recalled"): small
+           buttons that only insert text; pressed = selected */
+        .cap-chip {
+            display: inline-flex; align-items: center; min-height: 26px; padding: 2px 9px;
+            font: inherit; font-size: 12px; line-height: 1.2;
+            color: var(--clx-text-secondary, #4a5568);
+            background: var(--clx-bg-surface-2, #f7f9fc);
+            border: 1px solid var(--clx-border, #d1dce8); border-radius: 999px;
+            cursor: pointer;
+        }
+        .cap-chip:hover { color: var(--clx-text-primary, #1a3a5c); background: var(--clx-bg-hover, #eef2ef); }
+        .cap-chip:focus-visible { outline: 2px solid var(--clx-accent, #0f7490); outline-offset: 1px; }
+        .cap-chip.selected, .cap-chip[aria-pressed="true"] {
+            color: var(--clx-text-primary, #1a3a5c); border-color: var(--clx-accent, #0f7490);
+            background: rgba(var(--clx-accent-rgb, 15, 116, 144), 0.08);
+        }
+        .cap-mc-none.cap-chip { min-height: 36px; padding: 4px 14px; font-size: 13px; }
+        .cap-h2t-tfwrap { min-width: 0; }
+        .cap-h2t-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+        .cap-h2t-checkwrap { min-width: 0; }
+        .cap-h2t-help { margin: 4px 0 0; }
+        .cap-h2t-gridhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: space-between; }
+        .cap-h2t-gridfill { margin: 2px 0 4px; }
+        .cap-h2t-copy {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+            margin: 0 0 12px; padding: 8px 10px;
+            border: 1px solid var(--clx-border, #d1dce8); border-radius: 6px;
+            background: var(--clx-bg-surface-2, #f7f9fc);
+        }
+        .cap-h2t-copy .cap-fineprint { margin: 0; flex: 1 1 260px; min-width: 0; }
+        .cap-h2t-copy .cap-btn-sm { flex: none; font-weight: 600; }
+
+        /* Medications: OMEGA's Allergies row, read-only */
+        .cap-meds-allergy {
+            margin: 0 0 10px; padding: 7px 10px; font-size: 13px;
+            border: 1px solid var(--clx-border, #d1dce8); border-left: 3px solid var(--clx-warning, #d97706);
+            border-radius: 0 5px 5px 0; background: var(--clx-bg-surface-2, #f7f9fc);
+            color: var(--clx-text-primary, #1a3a5c); overflow-wrap: anywhere;
+        }
+        .cap-meds-allergy-none { color: var(--clx-text-muted, #718096); }
+        .cap-meds-allergy .cap-link-btn { margin-left: 4px; }
         .cap-word-opt.selected {
             border-color: var(--clx-accent, #0f7490);
             background: rgba(var(--clx-accent-rgb, 15, 116, 144), 0.06);
@@ -1096,7 +1304,7 @@
         }
         .cap-labs-table textarea {
             border: none; padding: 5px 4px; min-height: 32px; font-size: 12.5px;
-            background: transparent; resize: vertical; overflow: hidden;
+            background: transparent; resize: none; overflow: hidden; /* autoGrow sizes it */
         }
         .cap-labs-extra .cap-labs-name textarea { font-weight: 600; }
         /* the textbook range in a blank cell is a suggestion, not a value */
@@ -1280,6 +1488,8 @@
            the essay's Pertinent Data inserts. */
         .cap-labs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
         .cap-labs-tools .cap-fineprint { margin: 0; flex: 1 1 240px; min-width: 0; }
+        .cap-labs-datelbl { font-size: 12px; font-weight: 600; color: var(--clx-text-secondary, #4a5568); }
+        .cap-labs-tools input.cap-labs-date { width: auto; flex: none; padding: 4px 8px; }
         .cap-labs-sexhint { margin: 0 0 10px; }
         .cap-lab-resline { display: flex; align-items: flex-start; gap: 4px; }
         .cap-lab-resline textarea { flex: 1 1 auto; min-width: 0; }
@@ -1435,7 +1645,9 @@
             .cap-modules-btn { padding: 0 10px; font-size: var(--cap-type-sm); }
             .cap-tabs { padding: 6px 12px; }
             .cap-tab { padding: 0 10px; }
-            .cap-content { padding: 14px 12px 60px; }
+            .cap-content { padding: 14px 12px 16px; }
+            .cap-pager { padding: 0 12px 60px; }
+            .cap-progress { display: none; }
             .cap-drawer { width: 88vw; }
             .cap-drawer-print, .cap-drawer-page .cap-drawer-print { padding-left: 26px; }
             .cap-drawer select.cap-print-mode { flex: 1 1 auto; }
@@ -1471,6 +1683,7 @@
             .cap-assess-tab, .cap-word-opt, .cap-morse-opt, .cap-hendrich-row { min-height: 44px; }
             .cap-hendrich-note, .cap-labs-table textarea { min-height: 44px; }
             .cap-h2t-chk, .cap-h2t-tf { min-height: 44px; }
+            .cap-chip { min-height: 36px; padding: 4px 12px; }
             .cap-h2t-lbl, .cap-h2t-mini > label, .cap-h2t-sep { padding-top: 12px; }
             .cap-h2t-cell .cap-h2t-lbl, .cap-h2t-grouplbl, .cap-h2t-prev .cap-h2t-lbl { padding-top: 0; }
             .cap-body-num { margin-top: 10px; }
@@ -1505,6 +1718,8 @@
                 background: transparent;
                 border-bottom: 0;
             }
+            .cap-tab-short { display: none; }
+            .cap-tab-full { display: inline; }
             .cap-tab {
                 width: 100%;
                 min-height: 40px;
@@ -1513,7 +1728,8 @@
                 overflow-wrap: anywhere;
             }
             .cap-offer-slot,
-            .cap-content {
+            .cap-content,
+            .cap-pager {
                 max-width: calc(var(--cap-rail-w) + 1104px);
                 margin: 0;
                 padding-left: calc(var(--cap-rail-w) + 8px);
@@ -1538,6 +1754,7 @@
             .cap-drawer,
             .cap-drawer-backdrop,
             .cap-offer-slot,
+            .cap-pager,
             #toastContainer,
             .bsn-offline-banner { display: none !important; }
             body { background: #fff !important; }
@@ -1546,11 +1763,11 @@
             .cap-tf, .cap-tf:focus { box-shadow: none !important; border-color: #aaa; }
             /* Meds table fits the page instead of clipping its last columns */
             .cap-meds-wrap { overflow: visible; }
-            .cap-meds-table { min-width: 0; table-layout: fixed; }
+            .cap-meds-table { table-layout: fixed; }
             .cap-meds-del, .cap-add-row { display: none; }
             .cap-labs-wrap, .cap-sum-wrap { overflow: visible; }
             .cap-labs-table { min-width: 0; }
-            .cap-labs-act, .cap-assess-actions { display: none; }
+            .cap-labs-act, .cap-assess-actions, .cap-h2t-jump { display: none; }
             .cap-body-mk .cap-row-del, .cap-body .cap-add-row { display: none; }
             .cap-cs-section, .cap-behavior-event, .cap-pn-note,
             .cap-cm-problem, .cap-cm-box, .cap-h2t-row, .cap-h2t-region, .cap-cp-box {
@@ -1611,7 +1828,8 @@
         [data-theme="dark"] .cap-check-pill[data-status="na"] { background: rgba(255, 255, 255, 0.04); }
         [data-theme="dark"] .cap-check-row + .cap-check-row { border-top-color: rgba(255, 255, 255, 0.08); }
         @media (max-width: 600px) {
-            [data-theme="dark"] .cap-labs-table tbody tr { background: rgba(255, 255, 255, 0.03); }
+            [data-theme="dark"] .cap-labs-table tbody tr,
+            [data-theme="dark"] .cap-meds-table tbody tr { background: rgba(255, 255, 255, 0.03); }
             [data-theme="dark"] .cap-labs-table tr.cap-labs-group,
             [data-theme="dark"] .cap-labs-table tr.cap-labs-addrow,
             [data-theme="dark"] .cap-labs-group th { background: none; }
@@ -1626,9 +1844,11 @@
     <div class="cap-sticky">
     <!-- Editor head: back, title, save status, module toggle, export -->
     <div class="cap-editor-head">
-        <a href="/clinical/" class="cap-back">← My Packets</a>
-        <input type="text" id="capTitle" class="cap-title-input" placeholder="Untitled packet" maxlength="80">
-        <span class="cap-save-status" id="capSaveStatus">Saved</span>
+        <a href="/clinical/" class="cap-back" id="capBackLink">← My Packets</a>
+        <input type="text" id="capTitle" class="cap-title-input" placeholder="Untitled packet" maxlength="80" aria-label="Packet title">
+        <span class="cap-save-status" id="capSaveStatus" role="status">Saved</span>
+        <!-- "X of N started" (renderProgress), screen only -->
+        <span class="cap-progress" id="capProgress" hidden></span>
         <button class="cap-modules-btn" onclick="openModuleDrawer()">⚙️ Modules</button>
         <!-- Shown for course-profile packets only (refreshCheckUi) -->
         <button type="button" class="cap-modules-btn cap-check-btn" id="capCheckBtn" hidden aria-haspopup="dialog"
@@ -1639,13 +1859,18 @@
     </div>
 
     <!-- Tab bar (rendered dynamically based on enabledModules) -->
-    <nav class="cap-tabs" id="capTabs" role="tablist"></nav>
+    <!-- Section links, not ARIA tabs: the current one has aria-current="page" -->
+    <nav class="cap-tabs" id="capTabs" aria-label="Packet sections"></nav>
     </div><!-- /cap-sticky -->
 
     <!-- One-time course-profile offer (filled by renderOffer) -->
     <div class="cap-offer-slot" id="capOfferSlot" role="status"></div>
 
     <main class="cap-content" id="capContent" role="main"></main>
+
+    <!-- Previous / Next section (renderPager). Outside #capContent, because
+         the module renderers redraw that element on their own. -->
+    <nav class="cap-pager" id="capPager" aria-label="Previous and next section" hidden></nav>
 
     <!-- Module toggle drawer -->
     <div class="cap-drawer-backdrop" id="capDrawerBackdrop" onclick="closeModuleDrawer()"></div>
@@ -1656,7 +1881,7 @@
         </div>
         <div class="cap-drawer-body" id="capDrawerBody"></div>
         <div class="cap-drawer-foot">
-            Turning a module off deletes its data (after a confirmation). To keep the data but leave it out of the PDF, use 'Leave out'.
+            Turning a module off deletes its data (after a confirmation). To keep the data but leave it out of the PDF, open its 'PDF: Include' link and pick 'Leave out'.
         </div>
     </aside>
 
@@ -1754,10 +1979,35 @@
         // Patient Info fields mirrored into meta (the list page + fallback title read meta).
         const INFO_META_MAP = { res_initials: 'residentInitials', date: 'date', site: 'site', course: 'course' };
 
+        // The chip is role=status: only touch it when the text or state changes,
+        // so a screen reader doesn't hear "Saving…" on every keystroke.
         function setSaveStatus(state) {
             const el = document.getElementById('capSaveStatus');
-            el.className = 'cap-save-status ' + (state.cls || 'saved');
-            el.textContent = state.text;
+            const cls = 'cap-save-status ' + (state.cls || 'saved');
+            if (el.className !== cls) el.className = cls;
+            if (el.textContent !== state.text) el.textContent = state.text;
+        }
+
+        // Connection state (Realtime Database's .info/connected). While offline,
+        // writes are queued by the SDK and never fail, so "Saving…" would show
+        // forever: say where the edits are instead. Subscribed once the packet
+        // has loaded (the first value is then the real state, true).
+        let dbConnected = true;
+        let connWatch = false;
+        function watchConnection() {
+            if (connWatch) return;
+            connWatch = true;
+            try {
+                database.ref('.info/connected').on('value', function (snap) {
+                    dbConnected = !!(snap && snap.val() === true);
+                    if (pendingSave || hasUnsentEdits()) showSavingStatus();
+                });
+            } catch (e) { /* no connection info: keep the plain chip */ }
+        }
+        function showSavingStatus() {
+            setSaveStatus(dbConnected
+                ? { cls: 'saving', text: 'Saving…' }
+                : { cls: 'offline', text: 'Offline — saved in this browser' });
         }
 
         function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -1810,6 +2060,7 @@
                     packet = normalizePacket(local);
                     scrubIdentifiers();
                     renderEditor();
+                    watchConnection();
                     fullWrite = true;
                     queueAutosave();
                     if (window.showToastAction) {
@@ -1834,6 +2085,7 @@
                 packet = server;
                 try { localStorage.removeItem(LS_BACKUP_KEY); } catch (e) {}
                 setSaveStatus({ cls: 'saved', text: 'Saved' });
+                watchConnection();
                 scrubIdentifiers(); // before render, so the Info tab shows the clamped age
                 renderEditor();
             }).catch(function (err) {
@@ -1926,6 +2178,7 @@
             // Tabs
             renderTabs();
             renderActiveTab();
+            revealActiveTab();
             renderOffer();
             refreshCheckUi();
         }
@@ -1938,9 +2191,15 @@
             window.CAP_RENDERERS.setContext({
                 person: CAP.personWord ? CAP.personWord(packet.meta) : 'patient',
                 profile: currentProfile(),
+                // The packet's preset (the concept map hides the pre-6/24
+                // Care plan detail on program-cap packets while it is empty).
+                // The preset is stored as meta.templateId (clinical/index.html).
+                preset: packet.meta.templateId || '',
                 // Read-only look at another module's slice (the concept map
                 // offers to copy the diagnosis / med names from them)
-                getState: function (id) { return (packet && packet.state && packet.state[id]) || null; }
+                getState: function (id) { return (packet && packet.state && packet.state[id]) || null; },
+                // Redraw a module's tab if it is the one on screen (row-delete Undo)
+                rerender: function (id) { if (packet && id && id === activeTab) renderActiveTab(); }
             });
         }
 
@@ -1965,28 +2224,125 @@
             return CAP.orderModules ? CAP.orderModules(ids) : ids.slice();
         }
 
+        // Tab names: the rail (880px and up) shows tabLabel || label; the
+        // scrolling bar on narrow windows shows tabShort when there is one.
+        // The full label is the tooltip whenever the tab shows less.
+        function tabName(m) { return m.tabLabel || m.label; }
+        function tabShortName(m) { return m.tabShort || m.tabLabel || m.label; }
+
+        // Has the student entered anything in this module? (the PDF's own test)
+        function modStarted(id) {
+            return !!(packet && packet.state && CAP.moduleHasData && CAP.moduleHasData(packet.state[id]));
+        }
+
         function renderTabs() {
             const tabsEl = document.getElementById('capTabs');
             const html = orderedModules().map(function (id) {
                 const m = CAP.MODULE_BY_ID[id];
                 if (!m) return '';
-                const isActive = id === activeTab ? ' active' : '';
-                return '<button type="button" class="cap-tab' + isActive + '" data-mod="' + esc(id) + '"' +
-                    (m.tabLabel ? ' title="' + esc(m.label) + '"' : '') + '>' +
-                    '<span class="cap-tab-icon">' + m.icon + '</span>' + esc(m.tabLabel || m.label) +
+                const isActive = id === activeTab;
+                const started = modStarted(id);
+                const full = tabName(m), short = tabShortName(m);
+                return '<button type="button" class="cap-tab' + (isActive ? ' active' : '') + '" data-mod="' + esc(id) + '"' +
+                    (isActive ? ' aria-current="page"' : '') +
+                    (m.label !== short ? ' title="' + esc(m.label) + '"' : '') + '>' +
+                    '<span class="cap-tab-short">' + esc(short) + '</span>' +
+                    '<span class="cap-tab-full">' + esc(full) + '</span>' +
+                    '<span class="cap-tab-dot" aria-hidden="true"' + (started ? '' : ' hidden') + '></span>' +
+                    '<span class="cap-sr cap-tab-state">' + (started ? ', has entries' : '') + '</span>' +
                 '</button>';
             }).join('');
             tabsEl.innerHTML = html || '<div style="padding:14px;color:var(--clx-text-muted);font-size:13px;font-style:italic;">No modules enabled. Click ⚙️ Modules to add some.</div>';
+            renderProgress();
         }
 
-        window.switchTab = function (id) {
+        // Update one tab's "has entries" dot (after an edit) and the count.
+        function markTab(id) {
+            const b = document.querySelector('.cap-tab[data-mod="' + id + '"]');
+            if (b) {
+                const started = modStarted(id);
+                const dot = b.querySelector('.cap-tab-dot');
+                if (dot && dot.hidden === started) dot.hidden = !started;
+                const sr = b.querySelector('.cap-tab-state');
+                const t = started ? ', has entries' : '';
+                if (sr && sr.textContent !== t) sr.textContent = t;
+            }
+            renderProgress();
+        }
+
+        // "X of N started" beside the save chip
+        function renderProgress() {
+            const el = document.getElementById('capProgress');
+            if (!el) return;
+            const ids = packet ? orderedModules().filter(function (id) { return CAP.MODULE_BY_ID[id]; }) : [];
+            if (!ids.length) { el.hidden = true; return; }
+            const n = ids.filter(modStarted).length;
+            const t = n + ' of ' + ids.length + ' started';
+            if (el.textContent !== t) el.textContent = t;
+            el.hidden = false;
+        }
+
+        // Keep the current tab visible in the tab bar (sideways bar under
+        // 880px, the rail's own scroll above). Only the bar scrolls, never
+        // the page.
+        function revealActiveTab() {
+            const bar = document.getElementById('capTabs');
+            const b = bar && bar.querySelector('.cap-tab.active');
+            if (!b) return;
+            const r = b.getBoundingClientRect(), br = bar.getBoundingClientRect();
+            if (bar.scrollWidth > bar.clientWidth + 1 && (r.left < br.left || r.right > br.right)) {
+                bar.scrollLeft += (r.left + r.width / 2) - (br.left + br.width / 2);
+            }
+            if (bar.scrollHeight > bar.clientHeight + 1 && (r.top < br.top || r.bottom > br.bottom)) {
+                bar.scrollTop += (r.top + r.height / 2) - (br.top + br.height / 2);
+            }
+        }
+
+        // --cap-sticky-h: the pinned head's height, for rows pinned under it
+        // (the Head-to-Toe region links). The head wraps on narrow windows.
+        (function () {
+            const sticky = document.querySelector('.cap-sticky');
+            if (!sticky) return;
+            function setH() { document.documentElement.style.setProperty('--cap-sticky-h', sticky.offsetHeight + 'px'); }
+            setH();
+            if (typeof ResizeObserver === 'function') new ResizeObserver(setH).observe(sticky);
+            else window.addEventListener('resize', setH);
+        })();
+
+        // Bring the section's heading into view under the pinned head, when
+        // the page is scrolled past it (it never scrolls down to it).
+        function scrollToSectionTop() {
+            const contentEl = document.getElementById('capContent');
+            const sticky = document.querySelector('.cap-sticky');
+            const top = contentEl.getBoundingClientRect().top + window.pageYOffset -
+                (sticky ? sticky.offsetHeight : 0) - 8;
+            if (window.pageYOffset > top) window.scrollTo(0, Math.max(0, top));
+        }
+
+        // opts.focusHeading: put keyboard focus on the new section's heading
+        // (the Previous / Next buttons are redrawn, so focus would drop to <body>).
+        window.switchTab = function (id, opts) {
             activeTab = id;
             history.replaceState(null, '', '?id=' + encodeURIComponent(PACKET_ID) + '#' + id);
             // Refresh tab active state without re-rendering bodies
             document.querySelectorAll('.cap-tab').forEach(function (b) {
-                b.classList.toggle('active', b.dataset.mod === id);
+                const on = b.dataset.mod === id;
+                b.classList.toggle('active', on);
+                if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
             renderActiveTab();
+            scrollToSectionTop();
+            revealActiveTab();
+            if (opts && opts.focusHeading) {
+                const h = document.querySelector('#capContent h2, #capContent h3');
+                if (h) {
+                    if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
+                    h.focus({ preventScroll: true });
+                } else {
+                    const t = document.querySelector('.cap-tab.active');
+                    if (t) t.focus({ preventScroll: true });
+                }
+            }
         };
         // Tab clicks are delegated (module ids never go into inline JS strings).
         document.getElementById('capTabs').addEventListener('click', function (ev) {
@@ -1997,8 +2353,14 @@
         // ─── Module body renderer ───
         // Looks up the renderer in CAP_RENDERERS and calls it with the module's
         // state slice + an onChange callback that triggers autosave.
+        let renderSeq = 0;
         function renderActiveTab() {
             const contentEl = document.getElementById('capContent');
+            // Which module (and which render) is on screen: a row-delete Undo
+            // in cap-renderers.js redraws only if it still is.
+            contentEl.setAttribute('data-cap-mod', activeTab || '');
+            contentEl.setAttribute('data-cap-seq', String(++renderSeq));
+            renderPager();
             if (!activeTab) { contentEl.innerHTML = ''; return; }
             const m = CAP.MODULE_BY_ID[activeTab];
             if (!m) { contentEl.innerHTML = ''; return; }
@@ -2010,6 +2372,7 @@
                 const modId = activeTab;
                 renderer(contentEl, modState, function () {
                     queueAutosave(modId);
+                    markTab(modId);
                     // Typing the course on Patient Info can bring up the profile offer
                     if (modId === 'info') renderOffer();
                 });
@@ -2021,6 +2384,32 @@
                     '</div>';
             }
         }
+
+        // "← Previous: X" and "Next: Y →" under the module, in tab order. The
+        // last section offers Export PDF instead of Next.
+        function renderPager() {
+            const el = document.getElementById('capPager');
+            if (!el) return;
+            const ids = packet ? orderedModules().filter(function (id) { return CAP.MODULE_BY_ID[id]; }) : [];
+            const i = ids.indexOf(activeTab);
+            if (i === -1) { el.hidden = true; el.innerHTML = ''; return; }
+            const prev = i > 0 ? ids[i - 1] : null;
+            const next = i < ids.length - 1 ? ids[i + 1] : null;
+            el.innerHTML =
+                (prev ? '<button type="button" class="cap-pager-btn prev" data-pager-go="' + esc(prev) + '">' +
+                    '<span aria-hidden="true">←</span> Previous: ' + esc(tabName(CAP.MODULE_BY_ID[prev])) + '</button>' : '') +
+                (next ? '<button type="button" class="cap-pager-btn next" data-pager-go="' + esc(next) + '">' +
+                    'Next: ' + esc(tabName(CAP.MODULE_BY_ID[next])) + ' <span aria-hidden="true">→</span></button>'
+                    : '<button type="button" class="cap-pager-btn next primary" data-pager-export title="Export to PDF">📄 Export PDF</button>');
+            el.hidden = false;
+        }
+        document.getElementById('capPager').addEventListener('click', function (ev) {
+            if (!packet) return;
+            const go = ev.target.closest('[data-pager-go]');
+            if (go) { window.switchTab(go.getAttribute('data-pager-go'), { focusHeading: true }); return; }
+            const ex = ev.target.closest('[data-pager-export]');
+            if (ex) window.exportPacketPdf(ex);
+        });
 
         // ─── Title editing ───
         document.getElementById('capTitle').addEventListener('input', function (e) {
@@ -2039,7 +2428,7 @@
             // Stamp the backup with this edit's time so the next load can tell
             // it is newer than the server copy if the save never lands.
             packet.meta.updatedAt = Date.now();
-            setSaveStatus({ cls: 'saving', text: 'Saving…' });
+            showSavingStatus();
             writeLocalBackup();
             clearTimeout(saveTimer);
             saveTimer = setTimeout(commitSave, 400);
@@ -2104,11 +2493,45 @@
         // Save on tab close / blur as a safety net
         // (only when something is actually unsent; a clean tab must not rewrite
         // the packet on close).
-        window.addEventListener('beforeunload', function () {
-            if (hasUnsentEdits()) {
+        // Edits not yet on the server also make the browser ask before leaving
+        // (they are in this browser's local backup either way).
+        let leaveConfirmed = false;
+        window.addEventListener('beforeunload', function (ev) {
+            const unsent = hasUnsentEdits();
+            if (unsent) {
                 clearTimeout(saveTimer);
                 commitSave();
             }
+            if ((unsent || pendingSave) && !leaveConfirmed) {
+                ev.preventDefault();
+                ev.returnValue = '';
+            }
+        });
+        // "← My Packets": wait briefly for a save in flight, then go. Offline
+        // (or still unsent after 3 s), ask first.
+        document.getElementById('capBackLink').addEventListener('click', function (ev) {
+            if (!packet || !(hasUnsentEdits() || pendingSave)) return;
+            if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1) return; // new tab: this page stays
+            ev.preventDefault();
+            const href = this.href;
+            const go = function () { leaveConfirmed = true; window.location.href = href; };
+            if (hasUnsentEdits()) { clearTimeout(saveTimer); commitSave(); }
+            const ask = function () {
+                if (window.showConfirmModal) {
+                    showConfirmModal('Leave before your edits sync?',
+                        'Your latest edits haven\'t reached the server yet. They are saved in this browser and will be sent the next time you open this packet here.',
+                        go, { confirmText: 'Leave anyway', cancelText: 'Stay' });
+                } else if (confirm('Your latest edits haven\'t reached the server yet. Leave anyway?')) {
+                    go();
+                }
+            };
+            if (!dbConnected) { ask(); return; }
+            const started = Date.now();
+            (function wait() {
+                if (!pendingSave && !hasUnsentEdits()) { go(); return; }
+                if (Date.now() - started > 3000 || !dbConnected) { ask(); return; }
+                setTimeout(wait, 100);
+            })();
         });
 
         // ─── Course profile (meta.profile) ───
@@ -2271,10 +2694,22 @@
             queueAutosave();
         }
 
-        // "In PDF" select (+ N/A reason box) for one module or print page
+        // Modules whose "In PDF" select was opened from its compact link (kept
+        // open across redraws until the drawer is opened again)
+        let printExpanded = new Set();
+        // "In PDF" select (+ N/A reason box) for one module or print page.
+        // On Include (the usual case) it is a small "PDF: Include" link on the
+        // module's own row, which opens the select.
         function printModeHtml(id, label, profile, isPage) {
             const cur = printModeOf(id, profile);
             const def = printDefaultOf(id, profile);
+            if (cur === 'include' && !printExpanded.has(id)) {
+                return '<div class="cap-drawer-print compact">' +
+                    '<button type="button" class="cap-print-more" data-print-more="' + esc(id) + '"' +
+                        ' aria-label="In PDF: Include. Change how ' + esc(label) + ' prints">' +
+                        'PDF: Include <span aria-hidden="true">▾</span></button>' +
+                '</div>';
+            }
             const modes = isPage ? ['include', 'omit'] : ['include', 'na', 'omit'];
             const opts = modes.map(function (v) {
                 return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' +
@@ -2316,6 +2751,7 @@
         window.openModuleDrawer = function () {
             if (!packet) { showToast('Packet not loaded yet.', 'warning'); return; }
             if (checkDrawerOpen()) closeCheckDrawer(false); // one drawer at a time
+            printExpanded = new Set();
             renderDrawer();
             document.getElementById('capDrawer').classList.add('visible');
             document.getElementById('capDrawerBackdrop').classList.add('visible');
@@ -2338,17 +2774,20 @@
             const enabled = new Set(packet.meta.enabledModules || []);
             const grouped = CAP.modulesByCategory();
             const profile = currentProfile();
-            let html = profileLineHtml(profile);
+            let html = '';
+            // The row is one line when its "In PDF" control is the compact link
+            const rowCls = function (printHtml) { return printHtml.indexOf('cap-drawer-print compact') >= 0 ? ' compact' : ''; };
             // The profile's print-only pages (rubric, divider): Include / Leave out
             if (profile && profile.pages && profile.pages.length) {
                 html += '<div class="cap-drawer-cat">Extra pages</div>';
                 profile.pages.forEach(function (pg) {
-                    html += '<div class="cap-drawer-row cap-drawer-page">' +
+                    const ph = printModeHtml(pg.id, pg.label, profile, true);
+                    html += '<div class="cap-drawer-row cap-drawer-page' + rowCls(ph) + '">' +
                         '<div class="cap-drawer-toggle static">' +
                             '<span class="icon" aria-hidden="true">📄</span>' +
                             '<span class="label">' + esc(pg.label) + '</span>' +
                         '</div>' +
-                        printModeHtml(pg.id, pg.label, profile, true) +
+                        ph +
                     '</div>';
                 });
             }
@@ -2359,7 +2798,10 @@
                 mods.forEach(function (m) {
                     const isOn = enabled.has(m.id);
                     const locked = !!m.alwaysOn;
-                    html += '<div class="cap-drawer-row' + (locked ? ' locked' : '') + '">' +
+                    // Without a profile the standard cover always prints the
+                    // Patient Info, so it has no "In PDF" choice.
+                    const ph = isOn && (profile || m.id !== 'info') ? printModeHtml(m.id, m.label, profile, false) : '';
+                    html += '<div class="cap-drawer-row' + (locked ? ' locked' : '') + rowCls(ph) + '">' +
                         '<label class="cap-drawer-toggle">' +
                             '<input type="checkbox" data-mod="' + esc(m.id) + '" ' +
                                 (isOn ? 'checked ' : '') + (locked ? 'disabled' : '') + '>' +
@@ -2368,12 +2810,12 @@
                             (locked ? '<span class="lock-tag">always on</span>' : '') +
                         '</label>' +
                         // Outside the <label>, so using it never toggles the module.
-                        // Without a profile the standard cover always prints the
-                        // Patient Info, so it has no "In PDF" choice.
-                        (isOn && (profile || m.id !== 'info') ? printModeHtml(m.id, m.label, profile, false) : '') +
+                        ph +
                     '</div>';
                 });
             });
+            // The course-profile box goes last: it is rarely needed
+            html += profileLineHtml(profile);
             body.innerHTML = html;
             body.scrollTop = scrollTop;
             // Wire toggles
@@ -2401,6 +2843,15 @@
                 setNaReason(inp.getAttribute('data-na-id'), inp.value);
             });
             body.addEventListener('click', function (ev) {
+                const more = ev.target.closest('[data-print-more]');
+                if (more && packet) {
+                    const id = more.getAttribute('data-print-more');
+                    printExpanded.add(id);
+                    renderDrawer();
+                    const sel = body.querySelector('select.cap-print-mode[data-print-id="' + id + '"]');
+                    if (sel) sel.focus();
+                    return;
+                }
                 const b = ev.target.closest('[data-profile-apply], [data-profile-remove]');
                 if (!b || !packet) return;
                 if (b.hasAttribute('data-profile-remove')) removeCourseProfile();
@@ -2429,8 +2880,15 @@
                 return;
             }
             // Turning OFF — confirm + wipe (per user decision: wipe with confirm).
-            const hasData = packet.state && packet.state[modId] && Object.keys(packet.state[modId]).length > 0;
+            // "Data" = anything the student entered (the PDF's own test), not
+            // the empty rows a tab seeds when it is only looked at.
+            const hasData = !!(packet.state && CAP.moduleHasData && CAP.moduleHasData(packet.state[modId]));
             const proceed = function () {
+                // Kept for Undo: the slice and this module's print settings
+                const saved = {
+                    state: packet.state && packet.state[modId] !== undefined ? JSON.parse(JSON.stringify(packet.state[modId])) : undefined,
+                    meta: {}
+                };
                 enabled.delete(modId);
                 packet.meta.enabledModules = Array.from(enabled);
                 if (packet.state) delete packet.state[modId];
@@ -2438,6 +2896,7 @@
                 ['printModes', 'naReasons'].forEach(function (k) {
                     const map = metaMap(k);
                     if (Object.prototype.hasOwnProperty.call(map, modId)) {
+                        saved.meta[k] = map[modId];
                         delete map[modId];
                         putMetaMap(k, map);
                     }
@@ -2448,6 +2907,7 @@
                 renderActiveTab();
                 dirtyMeta.add('enabledModules');
                 queueAutosave(modId); // writes state/<modId> = null (wipes it)
+                if (hasData) offerModuleUndo(modId, saved);
             };
             if (!hasData) { proceed(); return; }
             // Keep the box checked while the confirm is open. showConfirmModal has no
@@ -2461,6 +2921,40 @@
                     { danger: true, confirmText: 'Delete + hide' });
             } else if (confirm('Delete data in ' + m.label + '?')) {
                 proceed();
+            }
+        }
+
+        // Undo for hiding a module that had entries (about 20 s): puts back the
+        // slice, the tab and its print settings, and saves them again.
+        function offerModuleUndo(modId, saved) {
+            const m = CAP.MODULE_BY_ID[modId];
+            const undo = function () {
+                if (!packet) return;
+                const list = packet.meta.enabledModules || [];
+                if (list.indexOf(modId) !== -1) return; // turned back on since: keep what is there
+                packet.meta.enabledModules = list.concat([modId]);
+                if (saved.state !== undefined) packet.state[modId] = saved.state;
+                Object.keys(saved.meta).forEach(function (k) {
+                    const map = metaMap(k);
+                    map[modId] = saved.meta[k];
+                    putMetaMap(k, map);
+                });
+                if (!activeTab) activeTab = modId;
+                if (document.getElementById('capDrawer').classList.contains('visible')) renderDrawer(modId);
+                renderTabs();
+                renderActiveTab();
+                dirtyMeta.add('enabledModules');
+                queueAutosave(modId);
+                showToast((m ? m.label : 'Module') + ' is back, with its entries.', 'success');
+            };
+            if (window.showToastAction) {
+                showToastAction({
+                    title: (m ? m.label : 'Module') + ' hidden',
+                    message: 'Its entries were deleted.',
+                    type: 'info',
+                    duration: 20000,
+                    actions: [{ label: 'Undo', onClick: undo }]
+                });
             }
         }
 
@@ -2478,6 +2972,7 @@
         let checkGate = false;       // drawer opened by Export: banner + Export anyway
         let checkReturnFocus = null; // where focus goes when the drawer closes
         let checkTargets = [];       // Go to targets of the rendered drawer ([data-goto] index)
+        let checkSeen = false;       // the drawer was opened on this page load
 
         function checkAvailable() {
             return !!(window.CAP_CHECK && typeof window.CAP_CHECK.checkPacket === 'function');
@@ -2518,9 +3013,13 @@
             const n = blockingOf(checkResult);
             badge.hidden = !(n > 0);
             badge.textContent = n > 0 ? String(n) : '';
+            // Neutral (not red) on a packet nothing has been entered in yet,
+            // until Check is opened; the export gate stays red.
+            const quiet = n > 0 && !checkSeen && !(packet && orderedModules().some(modStarted));
+            badge.classList.toggle('quiet', quiet);
             if (n > 0) {
-                btn.setAttribute('aria-label', 'Check, ' + n + ' must-fix');
-                btn.title = 'Pre-submit check: ' + itemsNeedText(n);
+                btn.setAttribute('aria-label', quiet ? 'Check, ' + n + ' rubric items to do' : 'Check, ' + n + ' must-fix');
+                btn.title = 'Pre-submit check: ' + (quiet ? n + ' rubric items to do' : itemsNeedText(n));
             } else {
                 btn.removeAttribute('aria-label');
                 btn.title = 'Pre-submit check against the rubric and template';
@@ -2538,6 +3037,7 @@
             clearTimeout(checkTimer);
             checkTimer = null;
             checkResult = opts.result || runCheck();
+            checkSeen = true;
             updateCheckBadge();
             checkGate = !!opts.gate;
             if (!wasOpen) {
@@ -2590,29 +3090,68 @@
                 ' · ' + (n ? n + ' must-fix' : 'no must-fix items');
         }
 
+        // "rows 1–4, 7" from rubric row numbers
+        function checkRowList(ns) {
+            const nums = ns.map(Number);
+            if (nums.some(isNaN)) return 'rows ' + ns.join(', ');
+            const parts = [];
+            for (let i = 0; i < nums.length; i++) {
+                let j = i;
+                while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+                parts.push(j > i ? nums[i] + '–' + nums[j] : String(nums[i]));
+                i = j;
+            }
+            return (nums.length > 1 ? 'rows ' : 'row ') + parts.join(', ');
+        }
         function checkRowsHtml(res) {
             const rows = res.rows || [];
             if (!rows.length) return '';
+            // The same note on several rows (e.g. "Turn on X in Modules" for
+            // rows 1–4) shows once, on the first, with the rows it covers;
+            // the later rows say where it is.
+            const noteKey = function (n) { return [n.text, n.tab || '', n.sel || ''].join('\u0001'); };
+            const noteRows = {};
+            rows.forEach(function (r) {
+                (Array.isArray(r.notes) ? r.notes : []).forEach(function (n) {
+                    const k = noteKey(n);
+                    const list = noteRows[k] = noteRows[k] || [];
+                    if (list.indexOf(r.n) === -1) list.push(r.n);
+                });
+            });
             return '<h4 class="cap-drawer-cat cap-check-h">Rubric · ' + rows.length + ' rows</h4>' +
                 '<ol class="cap-check-rows">' + rows.map(function (r) {
                     const status = CHECK_STATUS[r.status] ? r.status : 'missing';
-                    const notes = Array.isArray(r.notes) ? r.notes : [];
-                    return '<li class="cap-check-row" data-row-id="' + esc(r.id) + '" data-status="' + esc(status) + '">' +
+                    const see = [];
+                    const notes = (Array.isArray(r.notes) ? r.notes : []).filter(function (n) {
+                        const first = noteRows[noteKey(n)][0];
+                        if (first === r.n) return true;
+                        if (see.indexOf(first) === -1) see.push(first);
+                        return false;
+                    }).map(function (n) {
+                        const on = noteRows[noteKey(n)];
+                        if (on.length < 2) return n;
+                        const t = String(n.text || '');
+                        const rowsTxt = ' (' + checkRowList(on) + ')';
+                        return Object.assign({}, n, { text: /\.$/.test(t) ? t.slice(0, -1) + rowsTxt + '.' : t + rowsTxt });
+                    });
+                    const seeHtml = see.map(function (x) { return '<li class="cap-check-see">See row ' + esc(x) + '.</li>'; }).join('');
+                    return '<li class="cap-check-row" data-row-id="' + esc(r.id) + '" data-status="' + esc(status) + '" tabindex="-1">' +
                         '<div class="cap-check-rowhead">' +
                             '<span class="cap-check-n"><span class="cap-sr">Row </span>' + esc(r.n) + '</span>' +
                             '<span class="cap-check-rowlabel">' + esc(r.label) + '</span>' +
                             (r.points != null && r.points !== '' ? '<span class="cap-check-pts">' + esc(r.points) + ' pts</span>' : '') +
                             '<span class="cap-check-pill" data-status="' + esc(status) + '">' + esc(CHECK_STATUS[status]) + '</span>' +
                         '</div>' +
-                        (notes.length ? '<ul class="cap-check-notes">' + notes.map(function (n) {
+                        (notes.length || seeHtml ? '<ul class="cap-check-notes">' + notes.map(function (n) {
                             return '<li>' + esc(n.text) + checkGotoHtml(n, n.text, true) + '</li>';
-                        }).join('') + '</ul>' : '') +
+                        }).join('') + seeHtml + '</ul>' : '') +
                     '</li>';
                 }).join('') + '</ol>';
         }
 
         // Must fix = missing rubric rows + 'block' issues (summary.blocking);
-        // Should fix = 'warn'; FYI = 'info'.
+        // Should fix = 'warn'; FYI = 'info'. The missing rows are listed in
+        // the rubric above, so Must fix names them in one line.
         function checkIssuesHtml(res) {
             const items = { block: [], warn: [], info: [] };
             (res.issues || []).forEach(function (x) {
@@ -2638,18 +3177,15 @@
                         checkGotoHtml(x, x.text, false) +
                     '</li>';
                 });
-                if (sev === 'block') {
-                    missing.forEach(function (r) {
-                        const first = (Array.isArray(r.notes) && r.notes[0]) || null;
-                        const head = 'Missing: ' + r.label + (r.points != null && r.points !== '' ? ' (' + r.points + ' pts)' : '');
-                        html += '<li class="cap-check-issue" data-sev="block" data-code="row-missing" data-row-id="' + esc(r.id) + '">' +
-                            '<div class="cap-check-ibody">' +
-                                '<p class="cap-check-itext">' + esc(head) + '</p>' +
-                                (first && first.text ? '<p class="cap-check-isub">' + esc(first.text) + '</p>' : '') +
-                            '</div>' +
-                            (first ? checkGotoHtml(first, head, false) : '') +
-                        '</li>';
-                    });
+                if (sev === 'block' && missing.length) {
+                    const head = missing.length === 1 ? '1 rubric row is missing' : missing.length + ' rubric rows are missing';
+                    html += '<li class="cap-check-issue" data-sev="block" data-code="rows-missing">' +
+                        '<div class="cap-check-ibody">' +
+                            '<p class="cap-check-itext">' + esc(head) + ': ' + esc(checkRowList(missing.map(function (r) { return r.n; }))) + '.</p>' +
+                            '<p class="cap-check-isub">Each is listed in the rubric above with what to add.</p>' +
+                        '</div>' +
+                        '<button type="button" class="cap-btn-sm" data-check-row="' + esc(missing[0].id) + '">Show in rubric</button>' +
+                    '</li>';
                 }
                 html += '</ul>';
             });
@@ -2705,6 +3241,7 @@
             if (kind === 'modules') {
                 window.openModuleDrawer();
                 const body = document.getElementById('capDrawerBody');
+                if (body.querySelector('[data-print-more="' + t.tab + '"]')) { printExpanded.add(t.tab); renderDrawer(); }
                 const el = body.querySelector('select.cap-print-mode[data-print-id="' + t.tab + '"]') ||
                     body.querySelector('input[type="checkbox"][data-mod="' + t.tab + '"]');
                 if (el) {
@@ -2716,11 +3253,7 @@
             }
             if (activeTab !== t.tab) window.switchTab(t.tab);
             const tabBtn = document.querySelector('.cap-tab.active');
-            if (tabBtn) {
-                // Bring the tab into view in a scrolled tab bar
-                const bar = tabBtn.parentNode, r = tabBtn.getBoundingClientRect(), br = bar.getBoundingClientRect();
-                if (r.left < br.left || r.right > br.right) bar.scrollLeft += r.left - br.left - 16;
-            }
+            revealActiveTab(); // bring the tab into view in a scrolled tab bar
             requestAnimationFrame(function () {
                 const content = document.getElementById('capContent');
                 let el = null;
@@ -2742,6 +3275,13 @@
             const drawer = document.getElementById('capCheckDrawer');
             const body = document.getElementById('capCheckBody');
             body.addEventListener('click', function (ev) {
+                const rowBtn = ev.target.closest('[data-check-row]');
+                if (rowBtn) {
+                    const id = rowBtn.getAttribute('data-check-row');
+                    const li = Array.from(body.querySelectorAll('.cap-check-row')).filter(function (x) { return x.getAttribute('data-row-id') === id; })[0];
+                    if (li) { li.scrollIntoView({ block: 'start' }); li.focus({ preventScroll: true }); }
+                    return;
+                }
                 const b = ev.target.closest('[data-goto]');
                 if (!b || !packet) return;
                 const t = checkTargets[parseInt(b.getAttribute('data-goto'), 10)];
@@ -2790,16 +3330,31 @@
         // ─── PDF export ───
         // jsPDF is lazy-loaded (large library, only fetched when student
         // clicks Export). Once loaded, hand off to CAP_PDF.generate(packet).
+        // The copy in /shared/vendor/ is the same 2.5.1 build as the CDN one
+        // and the service worker precaches it, so export works offline. The
+        // CDN is only a fallback for when the local file fails to load.
+        const JSPDF_SOURCES = [
+            '/shared/vendor/jspdf-2.5.1.umd.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+        ];
+        const JSPDF_FAILED_MSG = 'Export needs the PDF library. Connect to the internet once and try again.';
         let _jsPdfLoaded = false;
         function loadJsPdf() {
-            if (_jsPdfLoaded) return Promise.resolve();
-            return new Promise(function (resolve, reject) {
-                const s = document.createElement('script');
-                s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-                s.onload = function () { _jsPdfLoaded = true; resolve(); };
-                s.onerror = function () { reject(new Error('Failed to load jsPDF')); };
-                document.head.appendChild(s);
-            });
+            if (_jsPdfLoaded || (window.jspdf && window.jspdf.jsPDF)) { _jsPdfLoaded = true; return Promise.resolve(); }
+            function tryLoad(i) {
+                if (i >= JSPDF_SOURCES.length) return Promise.reject(new Error(JSPDF_FAILED_MSG));
+                return new Promise(function (resolve, reject) {
+                    const s = document.createElement('script');
+                    s.src = JSPDF_SOURCES[i];
+                    s.onload = function () {
+                        if (window.jspdf && window.jspdf.jsPDF) { _jsPdfLoaded = true; resolve(); }
+                        else { s.remove(); reject(new Error('no jsPDF')); }
+                    };
+                    s.onerror = function () { s.remove(); reject(new Error('load failed')); };
+                    document.head.appendChild(s);
+                }).catch(function () { return tryLoad(i + 1); });
+            }
+            return tryLoad(0);
         }
         // force === true skips the pre-submit gate (Export anyway).
         window.exportPacketPdf = function (btnEl, force) {
@@ -2822,7 +3377,8 @@
                 showToast('PDF generated.', 'success');
             }).catch(function (err) {
                 console.error('[CAP] PDF export failed:', err);
-                showToast('PDF export failed: ' + (err.message || err), 'error');
+                const msg = err && err.message === JSPDF_FAILED_MSG ? JSPDF_FAILED_MSG : 'PDF export failed: ' + ((err && err.message) || err);
+                showToast(msg, 'error');
             }).then(function () {
                 btnEl.disabled = false;
                 btnEl.textContent = orig;

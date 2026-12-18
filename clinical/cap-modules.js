@@ -18,7 +18,9 @@
    `ctx` argument ({ moduleId, title, day, hint }) for the heading.
 
    `tabLabel` — shorter text for the editor's tab bar (label is used
-   everywhere else). `printBlank: true` — the PDF prints the module's full
+   everywhere else). `tabShort` — shorter still, for the sideways tab bar
+   on narrow windows (under 880px); the section rail keeps tabLabel/label.
+   Screen only: neither is printed. `printBlank: true` — the PDF prints the module's full
    blank form instead of a one-line "(left blank)" stub, for grids an
    instructor grades cell by cell. `pdfOrientation: 'landscape'` — the PDF
    starts the module on a landscape page (R_PDF[id].orientation works too).
@@ -105,27 +107,27 @@
     ];
 
     const MODULE_CATALOG = [
-        { id: 'info',          label: 'Patient Info',                 category: 'Always-on',       alwaysOn: true,  icon: '👤' },
-        { id: 'notes',         label: 'General Notes',                category: 'Always-on',       alwaysOn: true,  icon: '📝' },
+        { id: 'info',          label: 'Patient Info',                 tabShort: 'Info', category: 'Always-on',       alwaysOn: true,  icon: '👤' },
+        { id: 'notes',         label: 'General Notes',                tabShort: 'Notes', category: 'Always-on',       alwaysOn: true,  icon: '📝' },
 
         // Default = the program form's core sections, in Word order.
         // The concept map is the Word form's first page (landscape in the PDF).
-        { id: 'conceptMap',    label: 'Nursing Concept Map',          category: 'Default',          printBlank: true, icon: '🗺️' },
-        { id: 'headToToe',     label: 'Head-to-Toe Assessment',       category: 'Default',          printBlank: true, icon: '👁' },
-        { id: 'omega',         label: 'OMEGA-7',                      category: 'Default',          printBlank: true, icon: 'Ω' },
+        { id: 'conceptMap',    label: 'Nursing Concept Map',          tabShort: 'Concept Map', category: 'Default',          printBlank: true, icon: '🗺️' },
+        { id: 'headToToe',     label: 'Head-to-Toe Assessment',       tabShort: 'H2T', category: 'Default',          printBlank: true, icon: '👁' },
+        { id: 'omega',         label: 'OMEGA-7',                      tabShort: 'OMEGA', category: 'Default',          printBlank: true, icon: 'Ω' },
         { id: 'headToToe2',    label: 'Head-to-Toe Assessment — Day 2 (Disregard for Five-Week Courses)',
-                               tabLabel: 'Head-to-Toe — Day 2',       category: 'Default',          base: 'headToToe', day: 2, printBlank: true, icon: '👁' },
-        { id: 'omega2',        label: 'OMEGA — Day 2',                category: 'Default',          base: 'omega', day: 2, printBlank: true, icon: 'Ω' },
-        { id: 'labs',          label: 'Lab Values',                   category: 'Default',          printBlank: true, icon: '🧪' },
-        { id: 'meds',          label: 'Medications',                  category: 'Default',          printBlank: true, icon: '💊' },
-        { id: 'ncsbn',         label: 'Clinical Judgment (NCSBN)',    category: 'Default',          printBlank: true, icon: '⚖️' },
+                               tabLabel: 'Head-to-Toe — Day 2',       tabShort: 'H2T Day 2', category: 'Default',          base: 'headToToe', day: 2, printBlank: true, icon: '👁' },
+        { id: 'omega2',        label: 'OMEGA — Day 2',                tabShort: 'OMEGA Day 2', category: 'Default',          base: 'omega', day: 2, printBlank: true, icon: 'Ω' },
+        { id: 'labs',          label: 'Lab Values',                   tabShort: 'Labs', category: 'Default',          printBlank: true, icon: '🧪' },
+        { id: 'meds',          label: 'Medications',                  tabShort: 'Meds', category: 'Default',          printBlank: true, icon: '💊' },
+        { id: 'ncsbn',         label: 'Clinical Judgment (NCSBN)',    tabShort: 'NCSBN', category: 'Default',          printBlank: true, icon: '⚖️' },
         { id: 'sbar',          label: 'SBAR Report',                  category: 'Default',                          icon: '📞' },
         { id: 'progressNotes', label: 'Progress Notes',               category: 'Default',                          icon: '✏️' },
         { id: 'carePlan',      label: 'Care Plan',                    category: 'Default',                          icon: '🗂️' },
 
-        { id: 'morse',         label: 'Morse Fall Scale',             category: 'Scales',           printBlank: true, icon: '⚠️' },
-        { id: 'braden',        label: 'Braden Scale',                 category: 'Scales',           printBlank: true, icon: '🛌' },
-        { id: 'hendrich',      label: 'Hendrich II Fall Model',       category: 'Scales',           printBlank: true, icon: '🚶' },
+        { id: 'morse',         label: 'Morse Fall Scale',             tabShort: 'Morse', category: 'Scales',           printBlank: true, icon: '⚠️' },
+        { id: 'braden',        label: 'Braden Scale',                 tabShort: 'Braden', category: 'Scales',           printBlank: true, icon: '🛌' },
+        { id: 'hendrich',      label: 'Hendrich II Fall Model',       tabShort: 'Hendrich', category: 'Scales',           printBlank: true, icon: '🚶' },
 
         // ---- Validated screening tools (from RN Notes / app) ----
         { id: 'phq9',          label: 'PHQ-9 (Depression)',           category: 'Screenings',                       icon: '💭' },
@@ -134,7 +136,7 @@
         { id: 'cage',          label: 'CAGE (Alcohol)',               category: 'Screenings',                       icon: '🍷' },
         { id: 'cam',           label: 'CAM (Confusion / Delirium)',   category: 'Screenings',                       icon: '🌀' },
 
-        { id: 'minicog',       label: 'Mini-Cog',                     category: 'Memory care / AL', printBlank: true, icon: '🧠' },
+        { id: 'minicog',       label: 'Mini-Cog',                     tabShort: 'Mini-Cog', category: 'Memory care / AL', printBlank: true, icon: '🧠' },
         { id: 'behavior',      label: 'Behavior (ABC)',               category: 'Memory care / AL',                 icon: '🎭' },
 
         // The instructor's "Concept Map Template (Rubric focused)", written as
@@ -530,48 +532,58 @@
     // FORM — wording of the program's Word form, shared by the editor and
     // the PDF so the two can't drift apart.
     // ------------------------------------------------------------------
+    // `placeholder`: editor only, never printed. The form gives M and E
+    // no wording beyond the label, so theirs are neutral, not a definition.
     const OMEGA_ROWS = [
-        { key:'O', letter:'O', label:'Orientation' },
-        { key:'M', letter:'M', label:'Medication' },
-        { key:'E', letter:'E', label:'Emergency' },
-        { key:'G', letter:'G', label:'Gait' },
-        { key:'A', letter:'A', label:'Allergies' },
-        { key:'1', letter:'1', label:'Air' },
-        { key:'2', letter:'2', label:'Food' },
-        { key:'3', letter:'3', label:'Water' },
-        { key:'4', letter:'4', label:'Safety' },
-        { key:'5', letter:'5', label:'Hygiene' },
-        { key:'6', letter:'6', label:'Pain' },
-        { key:'7', letter:'7', label:'Sleep' }
+        { key:'O', letter:'O', label:'Orientation', placeholder:'e.g. A&O x4; family says baseline is forgetful at times' },
+        { key:'M', letter:'M', label:'Medication',  placeholder:'Your finding for this row, and any change from baseline' },
+        { key:'E', letter:'E', label:'Emergency',   placeholder:'Your finding for this row, and any change from baseline' },
+        { key:'G', letter:'G', label:'Gait',        placeholder:'e.g. steady with walker, 1 assist; independent at home' },
+        { key:'A', letter:'A', label:'Allergies',   placeholder:'e.g. penicillin (hives), latex; or NKDA' },
+        { key:'1', letter:'1', label:'Air',         placeholder:'e.g. 2L NC, baseline room air at home; SpO2 94%' },
+        { key:'2', letter:'2', label:'Food',        placeholder:'e.g. cardiac diet, eats about 50% of meals' },
+        { key:'3', letter:'3', label:'Water',       placeholder:'e.g. 600 mL PO this shift; IV NS at 75 mL/h' },
+        { key:'4', letter:'4', label:'Safety',      placeholder:'e.g. bed alarm on, call light in reach, fall-risk band' },
+        { key:'5', letter:'5', label:'Hygiene',     placeholder:'e.g. bed bath with 1 assist; oral care done' },
+        { key:'6', letter:'6', label:'Pain',        placeholder:'e.g. 4/10 incision pain, eased by PRN med' },
+        { key:'7', letter:'7', label:'Sleep',       placeholder:'e.g. slept about 4 h, woke often; 7 h at home' }
     ];
 
     // TABLE 4. `title` + `caption` exactly as printed on the Word form.
     const MED_COLUMNS = [
         { key:'order',        title:'Physician\'s Order',   caption:'Trade & Generic Name' },
-        { key:'time',         title:'Time Admin',           caption:'' },
+        // hint / placeholder: editor only, never printed (the PDF uses caption)
+        { key:'time',         title:'Time Admin',           caption:'',
+          hint:'write the scheduled times from the MAR (e.g. 0900, 2100), even for doses not due on your shift. For PRN meds, write PRN and the last dose given.',
+          placeholder:'0900, 2100' },
         { key:'class',        title:'Drug Classification',  caption:'Therapeutic & Pharmacologic' },
-        { key:'indication',   title:'Indication',           caption:'Pt Problem/ Reason Pt Taking' },
+        { key:'indication',   title:'Indication',           caption:'Pt Problem/ Reason Pt Taking',
+          placeholder:'e.g. CHF, fluid overload' },
         { key:'sideEffects',  title:'Major Side Effects',   caption:'' },
-        { key:'implications', title:'Nursing Implications', caption:'Specific to your patient: drug parameters, to monitor, Labs, CBG, what to watch for, etc.' }
+        { key:'implications', title:'Nursing Implications', caption:'Specific to your patient: drug parameters, to monitor, Labs, CBG, what to watch for, etc.',
+          placeholder:'e.g. Check apical HR first, hold if <60; watch K+ (today 3.4 L), digoxin level' }
     ];
 
     // TABLE 6 — one entry per Word row, in order. `num` is the badge in the
     // editor. The Word form labels row 6 "Step 5: Evaluate outcomes"; Evaluate
     // Outcomes is Step 6 (Step 5, Take Action, is combined into row 5).
+    // Editor only: `badge` replaces `num` on the repeated Step 3 / Step 6
+    // rows (3a/3b, 6a/6b) and `cont` adds "(continued)" to the second
+    // row's heading. The PDF prints `step` as on the form.
     const NCSBN_ROWS = [
         { key:'s1',  num:'1',   step:'Step 1: Recognize Cues',
           prompt:'What data are RELEVANT and must be interpreted as clinically significant by the nurse?' },
         { key:'s2',  num:'2',   step:'Step 2: Analyze Cues',
           prompt:'Interpreting relevant clinical data, identify the most likely problem(s). Is additional data needed to confirm the significance of clinical cues collected so far?' },
-        { key:'s3a', num:'3',   step:'Step 3: Prioritize hypotheses',
+        { key:'s3a', num:'3',   badge:'3a', step:'Step 3: Prioritize hypotheses',
           prompt:'Rank the most likely problems by urgency.' },
-        { key:'s3b', num:'3',   step:'Step 3: Prioritize hypotheses',
+        { key:'s3b', num:'3',   badge:'3b', cont:true, step:'Step 3: Prioritize hypotheses',
           prompt:'Which problem is most likely present? What problem is most concerning? Why?' },
         { key:'s45', num:'4–5', step:'Step 4: Generate solutions and Step 5: Take action',
           prompt:'Based on the most pressing problem, what are the priority actions?' },
-        { key:'s6a', num:'6',   step:'Step 6: Evaluate outcomes',
+        { key:'s6a', num:'6',   badge:'6a', step:'Step 6: Evaluate outcomes',
           prompt:'Evaluate the patient\'s response. Recognizing relevant clinical data, has the patient status improved, declined, or remained unchanged?' },
-        { key:'s6b', num:'6',   step:'Step 6: Evaluate outcomes',
+        { key:'s6b', num:'6',   badge:'6b', cont:true, step:'Step 6: Evaluate outcomes',
           prompt:'If the patient status has not improved, what problem may be present? What additional interventions need to be considered?' }
     ];
 
@@ -771,21 +783,30 @@
     // ------------------------------------------------------------------
     const CONCEPT_MAP = {
         TITLE: 'Nursing Concept Map',
+        // `placeholder`: editor only (never printed), condensed from the
+        // instructor's essay template prompts (ESSAY below)
         BOXES: [
-            { id: 'risk',  row: 2, col: 1, fields: [ { key: 'riskFactors', label: 'Risk Factors:' } ] },
+            { id: 'risk',  row: 2, col: 1, fields: [ { key: 'riskFactors', label: 'Risk Factors:',
+                placeholder: 'All risk factors; mark the ones your patient has' } ] },
             { id: 'dx',    row: 2, col: 2, center: true, fields: [
-                { key: 'diagnosis', label: 'Diagnosis:' },
-                { key: 'pmh',       label: 'PMH:' },
-                { key: 'hpi',       label: 'HPI:' } ] },
-            { id: 'patho', row: 1, col: 1, fields: [ { key: 'patho', label: 'Pathophysiology:' } ] },
-            { id: 'ss',    row: 1, col: 2, fields: [ { key: 'signsSymptoms', label: 'Signs and Symptoms:' } ] },
-            { id: 'diag',  row: 1, col: 3, fields: [ { key: 'diagnostics', label: 'Diagnostics / Lab Values:' } ] },
+                { key: 'diagnosis', label: 'Diagnosis:', placeholder: 'Primary diagnosis for this admission' },
+                { key: 'pmh',       label: 'PMH:',       placeholder: 'Past medical history, e.g. HTN, type 2 DM' },
+                { key: 'hpi',       label: 'HPI:',       placeholder: 'Why admitted now: onset, symptoms, how long' } ] },
+            { id: 'patho', row: 1, col: 1, fields: [ { key: 'patho', label: 'Pathophysiology:',
+                placeholder: 'How it affects the body, and how it formed in your patient' } ] },
+            { id: 'ss',    row: 1, col: 2, fields: [ { key: 'signsSymptoms', label: 'Signs and Symptoms:',
+                placeholder: 'Signs and symptoms; mark the ones your patient shows' } ] },
+            { id: 'diag',  row: 1, col: 3, fields: [ { key: 'diagnostics', label: 'Diagnostics / Lab Values:',
+                placeholder: 'Abnormal results tied to this diagnosis, not every lab' } ] },
             { id: 'sec',   row: 3, col: 1, fields: [
-                { key: 'secondaryDx',            label: 'Secondary Diagnosis:' },
-                { key: 'secondaryInterventions', label: 'Interventions:' } ] },
-            { id: 'ndx',   row: 3, col: 2, fields: [ { key: 'nursingDx', label: 'Nursing Diagnoses:', multi: true } ] },
-            { id: 'meds',  row: 2, col: 3, fields: [ { key: 'medications', label: 'Medications:' } ] },
-            { id: 'nint',  row: 3, col: 3, fields: [ { key: 'nursingInterventions', label: 'Nursing Interventions:' } ] }
+                { key: 'secondaryDx',            label: 'Secondary Diagnosis:', placeholder: 'And how it relates to the primary' },
+                { key: 'secondaryInterventions', label: 'Interventions:',       placeholder: 'For the secondary diagnosis' } ] },
+            { id: 'ndx',   row: 3, col: 2, fields: [ { key: 'nursingDx', label: 'Nursing Diagnoses:', multi: true,
+                placeholder: 'e.g. Impaired gas exchange r/t airway obstruction aeb SpO2 88% with exertion' } ] },
+            { id: 'meds',  row: 2, col: 3, fields: [ { key: 'medications', label: 'Medications:',
+                placeholder: 'Meds tied to the primary diagnosis, and the labs you watch for them' } ] },
+            { id: 'nint',  row: 3, col: 3, fields: [ { key: 'nursingInterventions', label: 'Nursing Interventions:',
+                placeholder: 'Assess / Do / Teach, with how often' } ] }
         ],
         CONNECT: [
             ['patho', 'ss', true], ['ss', 'diag', true],
@@ -947,10 +968,16 @@
     //   body   → the body diagram: state[id] = [{ view, x, y, note }]
     //            (x, y normalised 0–1 within the view's box)
     // `sub: true` = the form's "⟶" indented sub-item.
+    // Editor only (never printed): `chips` = quick-fill words under a text
+    // box (they only insert text, never "WNL"); `fill` on a grid = one
+    // button that puts that word in every blank box of the grid; `help` =
+    // a one-line hint under a check group.
     // col 'L' / 'R' = the Word page's left / right column; the regions pair
     // up across the columns row by row (General | Upper Extremities, …).
     // ------------------------------------------------------------------
     function hT(id, label, sub) { return { type: 'text', id: id, label: label, sub: !!sub }; }
+    function hX(item, extra) { return Object.assign(item, extra); }
+    const H2T_BREATH = ['Clear', 'Crackles', 'Wheezes', 'Diminished'];
     function hC(id, label, opts, single, sub) {
         return { type: 'checks', id: id, label: label, single: !!single, sub: !!sub,
                  opts: opts.map(function (o) { return { key: o[0], label: o[1] }; }) };
@@ -964,9 +991,14 @@
             { id: 'general', title: 'General', col: 'L', items: [
                 hC('gen_loc', 'LOC:', [['alert', 'Alert'], ['drowsy', 'Drowsy'], ['lethargic', 'Lethargic'], ['stuporous', 'Stuporous'], ['coma', 'Coma']], true),
                 hC('gen_orient', 'Orientation:', [['person', 'Person'], ['place', 'Place'], ['time', 'Time'], ['situation', 'Situation']]),
+                // inputmode / placeholder / unit: editor only (number keypad and
+                // unit hints); the value is still saved and printed as typed
                 { type: 'inline', label: 'Vitals:', fields: [
-                    { id: 'gen_temp', label: 'Temp' }, { id: 'gen_r', label: 'R' }, { id: 'gen_p', label: 'P' },
-                    { id: 'gen_sao2', label: 'SaO2' }, { ids: ['gen_bp_sys', 'gen_bp_dia'], label: 'BP', sep: '/', aria: ['BP systolic', 'BP diastolic'] }
+                    { id: 'gen_temp', label: 'Temp', inputmode: 'decimal', placeholder: '°F' },
+                    { id: 'gen_r', label: 'R', inputmode: 'numeric', placeholder: '/min' },
+                    { id: 'gen_p', label: 'P', inputmode: 'numeric', placeholder: '/min' },
+                    { id: 'gen_sao2', label: 'SaO2', inputmode: 'numeric', placeholder: '%' },
+                    { ids: ['gen_bp_sys', 'gen_bp_dia'], label: 'BP', sep: '/', aria: ['BP systolic', 'BP diastolic'], inputmode: 'numeric', unit: 'mmHg' }
                 ] },
                 hT('gen_lastbm', 'Last BM'),
                 { type: 'inline', label: '', fields: [
@@ -984,7 +1016,7 @@
                 hT('head_mouth', 'Mouth'),
                 hC('head_mouth_chk', '', [['smile', 'Smile'], ['tongue_out', 'Stick Out Tongue']], false, true),
                 hT('head_tongue', 'Tongue', true),
-                hT('head_mucous', 'Mucous Membranes', true),
+                hX(hT('head_mucous', 'Mucous Membranes', true), { chips: ['Pink, moist'] }),
                 hT('head_dentition', 'Dentition', true),
                 hT('head_sinuses', 'Sinuses'),
                 hT('head_sensation', 'Sensation')
@@ -992,19 +1024,21 @@
             { id: 'neck', title: 'Neck', col: 'L', items: [
                 hT('neck_lymph', 'Lymph nodes'),
                 hT('neck_thyroid', 'Thyroid'),
-                hC('neck_chk', '', [['carotid', 'Carotid Pulse'], ['jvd', 'JVD'], ['trachea', 'Trachea Midline']])
+                hX(hC('neck_chk', '', [['carotid', 'Carotid Pulse'], ['jvd', 'JVD'], ['trachea', 'Trachea Midline']]),
+                   { help: 'Tick JVD only if present.' })
             ] },
             { id: 'chest', title: 'Chest', col: 'L', items: [
-                hC('chest_heart', 'Heart Sounds', [['aorta', 'Aorta'], ['pulmonary', 'Pulmonary'], ['erbs', 'Erb\'s Point'], ['tricuspid', 'Tricuspid'], ['mitral', 'Mitral']]),
+                hX(hC('chest_heart', 'Heart Sounds', [['aorta', 'Aorta'], ['pulmonary', 'Pulmonary'], ['erbs', 'Erb\'s Point'], ['tricuspid', 'Tricuspid'], ['mitral', 'Mitral']]),
+                   { help: 'Tick each site you auscultated.' }),
                 hC('chest_pulse', '', [['apical', 'Apical Pulse'], ['arrhythmia', 'Arrhythmia']]),
-                { type: 'grid', label: 'Breath sounds', cols: 2, fields: [
+                { type: 'grid', label: 'Breath sounds', cols: 2, fill: 'Clear', fields: [
                     hT('chest_bs_front_upper', 'Front Upper'), hT('chest_bs_back_upper', 'Back Upper'),
                     hT('chest_bs_front_mid', 'Front Mid'),     hT('chest_bs_back_mid', 'Back Mid'),
                     hT('chest_bs_front_lower', 'Front Lower'), hT('chest_bs_back_lower', 'Back Lower')
-                ] },
+                ].map(function (f) { return hX(f, { chips: H2T_BREATH }); }) },
                 hT('chest_cough', 'Cough/Sputum:'),
                 hT('chest_symmetry', 'Chest Symmetry/Expansion'),
-                hT('chest_turgor', 'Skin Turgor (Clavicle)')
+                hX(hT('chest_turgor', 'Skin Turgor (Clavicle)'), { chips: ['Recoils <3 sec', 'Tenting'] })
             ] },
             { id: 'abdomen', title: 'Abdomen', col: 'L', items: [
                 hT('abd_inspection', 'Inspection'),
@@ -1023,9 +1057,9 @@
                 hT('ue_hair', 'Hair Distribution'),
                 hT('ue_sensation', 'Sensation'),
                 hC('ue_temp', 'Temp vs. Trunk:', H2T_TEMP, true),
-                hT('ue_caprefill', 'Cap Refill'),
+                hX(hT('ue_caprefill', 'Cap Refill'), { chips: ['<3 sec'] }),
                 hC('ue_grip', 'Grip', [['equal', 'Equal'], ['strong', 'Strong']]),
-                hT('ue_strength', 'Muscle Strength'),
+                hX(hT('ue_strength', 'Muscle Strength'), { chips: ['5/5 bilat'] }),
                 { type: 'group', label: 'ROM:', items: [
                     hC('ue_rom_left', 'Left', H2T_ROM, false, true),
                     hC('ue_rom_right', 'Right', H2T_ROM, false, true)
@@ -1034,11 +1068,11 @@
             { id: 'le', title: 'Lower Extremities', col: 'R', items: [
                 hC('le_pulses', 'Palpate Pulses:', [['femoral', 'Femoral'], ['popliteal', 'Popliteal'], ['post_tibial', 'Posterior Tibial'], ['dorsalis_pedis', 'Dorsalis Pedis'], ['equal', 'Equal']]),
                 hT('le_hair', 'Hair Distribution'),
-                hT('le_edema', 'Edema:'),
+                hX(hT('le_edema', 'Edema:'), { chips: ['None', '1+', '2+', '3+', '4+'] }),
                 hT('le_sensation', 'Sensation'),
                 hC('le_temp', 'Temp vs. Trunk:', H2T_TEMP, true),
-                hT('le_caprefill', 'Cap Refill'),
-                hT('le_strength', 'Muscle Strength'),
+                hX(hT('le_caprefill', 'Cap Refill'), { chips: ['<3 sec'] }),
+                hX(hT('le_strength', 'Muscle Strength'), { chips: ['5/5 bilat'] }),
                 { type: 'group', label: 'ROM:', items: [
                     hC('le_rom_left', 'Left', H2T_ROM, false, true),
                     hC('le_rom_right', 'Right', H2T_ROM, false, true)
@@ -1054,7 +1088,7 @@
                 hT('pain_nonverbal', 'Non-verbal cues'),
                 hT('pain_better', 'What makes it better?'),
                 hT('pain_worse', 'What makes it worse?'),
-                hT('pain_sleep', 'Does it affect sleep?')
+                hX(hT('pain_sleep', 'Does it affect sleep?'), { chips: ['Yes', 'No'] })
             ] },
             { id: 'skin', title: 'Skin', col: 'R', items: [
                 hT('skin_desc', 'Description'),
@@ -1062,7 +1096,7 @@
                 { type: 'body', id: 'skin_markers', label: 'Body diagram' }
             ] },
             { id: 'gait', title: 'Gait', col: 'R', items: [
-                hT('gait_romberg', 'Romberg'),
+                hX(hT('gait_romberg', 'Romberg'), { chips: ['Negative', 'Positive'] }),
                 hT('gait_balance', 'Balance')
             ] }
         ],

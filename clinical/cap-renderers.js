@@ -28,6 +28,8 @@
     const FORM = CAP.FORM || {};
 
     let CTX = { person: 'patient', profile: null };
+    // Watches the Head-to-Toe region-link row's height (one at a time)
+    let h2tJumpObserver = null;
     function who() { return CTX.person === 'resident' ? 'resident' : 'patient'; }
     function Who() { const w = who(); return w.charAt(0).toUpperCase() + w.slice(1); }
 
@@ -62,13 +64,24 @@
         });
     }
 
+    // Ids for label[for] (unique per page load; keys can repeat across tabs)
+    let fieldSeq = 0;
+    function fieldId(key) {
+        return 'capF_' + String(key).replace(/[^\w-]/g, '_') + '_' + (++fieldSeq);
+    }
+
     // Render a "field group" — a label above a textarea/input with consistent layout.
+    // The label is tied to its control (for/id), so clicking it focuses the
+    // field and screen readers name it. Inputs default to type="text" (the
+    // shared 16px no-zoom rule matches on [type]).
     function field(label, key, opts) {
         opts = opts || {};
         const tag = opts.tag || 'textarea';
         const rows = opts.rows || 2;
+        const id = fieldId(key);
+        const idAttr = ' id="' + id + '"';
         const placeholder = opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '';
-        const type = opts.type ? ' type="' + opts.type + '"' : '';
+        const type = ' type="' + esc(opts.type || 'text') + '"';
         const min = opts.min != null ? ' min="' + opts.min + '"' : '';
         const max = opts.max != null ? ' max="' + opts.max + '"' : '';
         // opts.suggest: typed entry with these as suggestions (a <datalist>)
@@ -78,12 +91,12 @@
             opts.suggest.map(function (v) { return '<option value="' + esc(v) + '"></option>'; }).join('') +
             '</datalist>' : '';
         const ctl = tag === 'textarea'
-            ? '<textarea data-cap-field="' + esc(key) + '" rows="' + rows + '"' + placeholder + ' class="cap-tf"></textarea>'
+            ? '<textarea' + idAttr + ' data-cap-field="' + esc(key) + '" rows="' + rows + '"' + placeholder + ' class="cap-tf"></textarea>'
             : tag === 'select'
-                ? '<select data-cap-field="' + esc(key) + '" class="cap-tf">' + (opts.optionsHtml || '') + '</select>'
-                : '<input data-cap-field="' + esc(key) + '"' + type + min + max + placeholder + list + ' class="cap-tf">' + datalist;
+                ? '<select' + idAttr + ' data-cap-field="' + esc(key) + '" class="cap-tf">' + (opts.optionsHtml || '') + '</select>'
+                : '<input' + idAttr + ' data-cap-field="' + esc(key) + '"' + type + min + max + placeholder + list + ' class="cap-tf">' + datalist;
         return '<div class="cap-field">' +
-            '<label class="cap-label">' + esc(label) + '</label>' + ctl +
+            '<label class="cap-label" for="' + id + '">' + esc(label) + '</label>' + ctl +
         '</div>';
     }
 
@@ -240,7 +253,8 @@
                 'real initials, date of birth or room number.',
             '<div class="cap-grid g2">' +
                 field('Student Name', 'student_name', { tag: 'input' }) +
-                field('Date', 'date', { tag: 'input', type: 'date' }) +
+                // Stored key stays 'date'; the label says which date it is
+                field('Clinical date', 'date', { tag: 'input', type: 'date' }) +
                 field('Course', 'course', { tag: 'input' }) +
                 field('Instructor', 'instructor', { tag: 'input' }) +
                 field('Clinical Site', 'site', { tag: 'input' }) +
@@ -333,6 +347,50 @@
             window.showToast(title + (message ? '. ' + message : ''), 'success');
         }
     }
+    // A row with anything entered in it (the PDF's own blank test)
+    function rowHasData(item) {
+        if (typeof CAP.moduleHasData === 'function') return CAP.moduleHasData({ rows: [item] });
+        return item != null && String(item).trim() !== '';
+    }
+    // One-tap row delete with Undo. getList() returns the live array (some
+    // renderers rebuild it on render, and Undo must use the current one).
+    // opts: { what, render, onChange, before (run before each change, e.g.
+    // the concept map's adopt), reseed (fills an emptied list), delAttr
+    // (the × buttons' attribute, to move focus to the next one), addSel }.
+    // A blank row just goes; a row with entries gets an Undo toast. Undo
+    // puts it back where it was and redraws only if the tab is still the
+    // one on screen.
+    function deleteRow(rootEl, state, getList, i, opts) {
+        if (typeof opts.before === 'function') opts.before();
+        const list = getList();
+        if (!Array.isArray(list) || !(i >= 0 && i < list.length)) return;
+        const item = list.splice(i, 1)[0];
+        if (!list.length && typeof opts.reseed === 'function') opts.reseed(list);
+        if (typeof opts.onChange === 'function') opts.onChange();
+        opts.render();
+        // Keep keyboard focus in the list: the next row's ×, else Add
+        const after = getList();
+        const n = Array.isArray(after) ? after.length : 0;
+        const next = (opts.delAttr && n ? rootEl.querySelector('[' + opts.delAttr + '="' + Math.min(i, n - 1) + '"]') : null) ||
+            (opts.addSel ? rootEl.querySelector(opts.addSel) : null);
+        if (next) next.focus({ preventScroll: true });
+        if (!rowHasData(item)) return;
+        const modId = rootEl.getAttribute('data-cap-mod') || '';
+        const seq = rootEl.getAttribute('data-cap-seq');
+        toastUndo((opts.what || 'Row') + ' deleted', '', function () {
+            // The module was turned off (or reloaded) since: nothing to put back into
+            if (modId && typeof CTX.getState === 'function' && CTX.getState(modId) !== state) return;
+            if (typeof opts.before === 'function') opts.before();
+            const cur = getList();
+            if (!Array.isArray(cur)) return;
+            // Drop the blank row that stood in for an emptied list
+            if (cur.length === 1 && !rowHasData(cur[0])) cur.splice(0, 1);
+            cur.splice(Math.min(i, cur.length), 0, item);
+            if (typeof opts.onChange === 'function') opts.onChange();
+            if (rootEl.getAttribute('data-cap-seq') === seq) opts.render();
+            else if (modId && rootEl.getAttribute('data-cap-mod') === modId && typeof CTX.rerender === 'function') CTX.rerender(modId);
+        });
+    }
     function toastInfo(msg) {
         if (typeof window.showToast === 'function') window.showToast(msg, 'info');
     }
@@ -354,12 +412,13 @@
             return '<tr>' +
                 '<td class="cap-omega-key"><span class="cap-omega-letter">' + esc(r.letter) + '</span></td>' +
                 '<td class="cap-omega-label">' + esc(r.label) + '</td>' +
-                '<td><textarea data-cap-field="' + esc(r.key) + '" rows="2" class="cap-tf" aria-label="' + esc(r.letter + ' ' + r.label) + '"></textarea></td>' +
+                '<td><textarea data-cap-field="' + esc(r.key) + '" rows="2" class="cap-tf" aria-label="' + esc(r.letter + ' ' + r.label) + '"' +
+                    (r.placeholder ? ' placeholder="' + esc(r.placeholder) + '"' : '') + '></textarea></td>' +
             '</tr>';
         }).join('');
         rootEl.innerHTML = panelHint(
             ctx.title || 'OMEGA-7 Assessment',
-            (ctx.hint ? esc(ctx.hint) + ' ' : '') + 'Systematic assessment framework. One row per domain.',
+            (ctx.hint ? esc(ctx.hint) + ' ' : '') + 'For each row, note this ' + who() + '\'s status and any change from their baseline.',
             noChange +
             '<table class="cap-omega-table"><tbody>' + rows + '</tbody></table>'
         );
@@ -385,7 +444,9 @@
         if (Array.isArray(state.rows)) state.rows = state.rows.filter(function (r) { return r && typeof r === 'object'; });
         else state.rows = [emptyMed()];
         function emptyMed() { return { order:'', time:'', class:'', indication:'', sideEffects:'', implications:'' }; }
-        const COL_W = { order:'18%', time:'10%', class:'15%', indication:'15%', sideEffects:'17%', implications:'21%' };
+        // Fixed table layout: these columns are set, Nursing Implications
+        // takes the rest, so the table fits the panel with no sideways scroll
+        const COL_W = { order:'18%', time:'10%', class:'15%', indication:'14%', sideEffects:'15%' };
         // Medication search (clinical/cap-med-search.js, Dec 2026): fills the
         // order and offers a class suggestion; the student writes the rest.
         // Suggestions live in memory only (never saved or printed).
@@ -447,6 +508,16 @@
                 });
             });
         }
+        // Read-only reminder of OMEGA's Allergies row (editor only)
+        function allergyHtml() {
+            const a = String(otherState('omega').A == null ? '' : otherState('omega').A).trim();
+            return '<p class="cap-meds-allergy"><strong>Allergies (from OMEGA):</strong> ' +
+                (a ? '<span class="cap-meds-allergy-text">' + esc(a).replace(/\n+/g, '; ') + '</span>'
+                   : '<span class="cap-meds-allergy-none">not recorded yet.</span> ' +
+                     '<button type="button" class="cap-link-btn" data-goto-tab="omega"' +
+                     ' data-goto-off="Turn on OMEGA-7 in Modules to record allergies.">Go to OMEGA</button>') +
+            '</p>';
+        }
         function render() {
             const focusSearch = !!(document.activeElement && document.activeElement.closest &&
                 document.activeElement.closest('.cap-meds-search'));
@@ -457,15 +528,18 @@
                             ? suggHtml(r, i) + '<button type="button" class="cap-meds-suggest" data-sugg-get="' + i + '"' +
                                 (String(r.order || '').trim() && !sugg.has(r) ? '' : ' hidden') + '>Suggest class</button>'
                             : '';
-                        return '<td><textarea data-row="' + i + '" data-col="' + esc(c.key) + '" rows="2" class="cap-tf" aria-label="' +
-                            esc(c.title + (c.caption ? ' (' + c.caption + ')' : '') + ', row ' + (i + 1)) + '">' + esc(r[c.key]) + '</textarea>' + extra + '</td>';
+                        return '<td data-label="' + esc(c.title) + '"><textarea data-row="' + i + '" data-col="' + esc(c.key) + '" rows="2" class="cap-tf" aria-label="' +
+                            esc(c.title + (c.caption ? ' (' + c.caption + ')' : '') + ', row ' + (i + 1)) + '"' +
+                            (c.placeholder ? ' placeholder="' + esc(c.placeholder) + '"' : '') + '>' + esc(r[c.key]) + '</textarea>' + extra + '</td>';
                     }).join('') +
-                    '<td class="cap-meds-del"><button class="cap-row-del" data-del="' + i + '" title="Delete row">&times;</button></td>' +
+                    '<td class="cap-meds-del"><button type="button" class="cap-row-del" data-del="' + i + '" title="Delete row" aria-label="Delete medication row ' + (i + 1) + '">&times;</button></td>' +
                 '</tr>';
             }).join('');
             rootEl.innerHTML = panelHint(
                 'Medications',
-                'Current medications the ' + who() + ' is on. One row per med.',
+                'Current medications the ' + who() + ' is on. One row per med.' +
+                    MED_COLUMNS.filter(function (c) { return c.hint; }).map(function (c) { return ' ' + esc(c.title + ': ' + c.hint); }).join(''),
+                allergyHtml() +
                 (MS ? '<div class="cap-meds-search"></div>' : '') +
                 '<div class="cap-meds-wrap">' +
                     '<table class="cap-meds-table">' +
@@ -474,16 +548,18 @@
                                 return '<th style="width:' + (COL_W[c.key] || 'auto') + '">' + esc(c.title) +
                                     (c.caption ? '<small>' + esc(c.caption) + '</small>' : '') + '</th>';
                             }).join('') +
-                            '<th style="width:36px"></th>' +
+                            '<th class="cap-meds-del" style="width:44px"><span class="cap-sr">Delete</span></th>' +
                         '</tr></thead>' +
                         '<tbody>' + rowsHtml + '</tbody>' +
                     '</table>' +
                 '</div>' +
                 '<button class="cap-add-row" id="cap-meds-add">+ Add medication</button>'
             );
-            // Wire row inputs
+            // Wire row inputs (each box grows to its text)
             rootEl.querySelectorAll('textarea[data-row][data-col]').forEach(function (ta) {
+                autoGrow(ta);
                 ta.addEventListener('input', function () {
+                    autoGrow(ta);
                     const i = parseInt(ta.dataset.row, 10);
                     const col = ta.dataset.col;
                     if (state.rows[i]) {
@@ -519,11 +595,11 @@
             // Wire delete row
             rootEl.querySelectorAll('[data-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.dataset.del, 10);
-                    state.rows.splice(i, 1);
-                    if (!state.rows.length) state.rows.push(emptyMed());
-                    if (typeof onChange === 'function') onChange();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.rows; }, parseInt(btn.dataset.del, 10), {
+                        what: 'Medication row', render: render, onChange: onChange,
+                        reseed: function (list) { list.push(emptyMed()); },
+                        delAttr: 'data-del', addSel: '#cap-meds-add'
+                    });
                 });
             });
             // Add row
@@ -533,6 +609,7 @@
                 if (typeof onChange === 'function') onChange();
                 render();
             });
+            wireTabLinks(rootEl);
         }
         render();
     };
@@ -573,6 +650,15 @@
             }).join('') +
         '</tbody></table></div>';
     }
+    // Screen only: the all-columns grid, once two or more columns have a
+    // score, as a closed-by-default "Compare assessments" disclosure.
+    function compareHtml(nScored, open, tableHtml) {
+        if (nScored < 2) return '';
+        return '<details class="cap-compare"' + (open ? ' open' : '') + '>' +
+            '<summary>Compare assessments <span class="cap-compare-n">(' + nScored + ' scored)</span></summary>' +
+            tableHtml +
+        '</details>';
+    }
     function confirmThen(title, msg, fn) {
         if (typeof window.showConfirmModal === 'function') window.showConfirmModal(title, msg, fn, { confirmText: 'Clear', danger: true });
         else fn();
@@ -603,6 +689,10 @@
     R.morse = function (rootEl, state, onChange) {
         const view = CAP.readMorse(state);
         let active = MORSE.COLS.length ? MORSE.COLS[0].key : 'admit';
+        let cmpOpen = false;
+        function nScored() {
+            return MORSE.COLS.filter(function (c) { return CAP.scoreMorse(view.cols[c.key].choices).n > 0; }).length;
+        }
         function commit() {
             if (state.cols !== view.cols) { state.cols = view.cols; state._schema = 4; }
             if (typeof onChange === 'function') onChange();
@@ -675,18 +765,19 @@
                     '<div class="cap-field"><label class="cap-label" for="capMorseDate">' + esc(cm.label) + '</label>' +
                         '<input type="date" id="capMorseDate" class="cap-tf" data-col-field="date"></div>' +
                     '<div class="cap-field"><label class="cap-label" for="capMorseSig">' + esc(MORSE.SIGNATURE) + ' — ' + esc(cm.short) + '</label>' +
-                        '<input id="capMorseSig" class="cap-tf" data-col-field="signature"></div>' +
+                        '<input type="text" id="capMorseSig" class="cap-tf" data-col-field="signature"></div>' +
                 '</div>' +
                 varsHtml +
                 scoreBlock(sc.n ? sc.total : '—', 'Total — ' + cm.label, sc.label, sc.cls) +
+                // The risk bands, once, beside the total
+                '<p class="cap-fineprint cap-scale-legend">Morse Fall Score: ' +
+                    esc(MORSE.BANDS.map(function (b) { return b.label + ' ' + b.range; }).join(' · ')) + '</p>' +
                 '<p class="cap-fineprint">' + esc(MORSE.HOWTO) + '</p>' +
                 '<div class="cap-assess-actions"><button type="button" class="cap-btn-sm" id="capMorseClear">Clear ' + esc(cm.short) + ' scores</button></div>' +
-                '<h4 class="cap-subhead">All columns</h4>' +
-                summary() +
-                '<table class="cap-sum-table cap-band-table"><thead><tr><th scope="col" colspan="2">Morse Fall Score</th></tr></thead><tbody>' +
-                    MORSE.BANDS.map(function (b) { return '<tr><th scope="row">' + esc(b.label) + '</th><td>' + esc(b.range) + '</td></tr>'; }).join('') +
-                '</tbody></table>'
+                compareHtml(nScored(), cmpOpen, summary())
             );
+            const cmp = rootEl.querySelector('.cap-compare');
+            if (cmp) cmp.addEventListener('toggle', function () { cmpOpen = cmp.open; });
             rootEl.querySelectorAll('[data-col-tab]').forEach(function (b) {
                 b.addEventListener('click', function () {
                     const key = b.getAttribute('data-col-tab');
@@ -735,6 +826,10 @@
     R.braden = function (rootEl, state, onChange) {
         const view = CAP.readBraden(state);
         let active = BRADEN.COLS.length ? BRADEN.COLS[0].key : 'a1';
+        let cmpOpen = false;
+        function nScored() {
+            return BRADEN.COLS.filter(function (c) { return CAP.scoreBraden(view.cols[c.key].choices).n > 0; }).length;
+        }
         function commit() {
             if (state.cols !== view.cols) { state.cols = view.cols; state._schema = 4; }
             if (typeof onChange === 'function') onChange();
@@ -800,24 +895,25 @@
                 : '';
             rootEl.innerHTML = panelHint(
                 BRADEN.TITLE,
-                'Up to four assessments. Pick an assessment, then one description per risk factor. ' + esc(BRADEN.HIGH_RISK) + '.',
+                'Up to four assessments. Pick an assessment, then one description per risk factor.',
                 migratedNote +
-                '<p class="cap-fineprint cap-braden-legend">' + esc(BRADEN.LEGEND) + '</p>' +
                 colTabsHtml(tabs(), active, 'Braden assessment') +
                 '<div class="cap-grid g2">' +
                     '<div class="cap-field"><label class="cap-label" for="capBradenDate">Date of Assess ' + esc(cm.num) + '</label>' +
                         '<input type="date" id="capBradenDate" class="cap-tf" data-col-field="date"></div>' +
                     '<div class="cap-field"><label class="cap-label" for="capBradenEval">' + esc(BRADEN.EVALUATOR) + ' — Assess ' + esc(cm.num) + '</label>' +
-                        '<input id="capBradenEval" class="cap-tf" data-col-field="evaluator"></div>' +
+                        '<input type="text" id="capBradenEval" class="cap-tf" data-col-field="evaluator"></div>' +
                 '</div>' +
                 factorsHtml +
                 scoreBlock(sc.n ? sc.total : '—', 'Total Score — Assess ' + cm.num, sc.label, sc.cls) +
-                '<p class="cap-fineprint">' + esc(BRADEN.HIGH_RISK) + '</p>' +
+                // The risk bands, once, beside the total
+                '<p class="cap-fineprint cap-scale-legend">' + esc(BRADEN.LEGEND) + '</p>' +
                 '<div class="cap-assess-actions"><button type="button" class="cap-btn-sm" id="capBradenClear">Clear Assess ' + esc(cm.num) + ' scores</button></div>' +
-                '<h4 class="cap-subhead">All assessments</h4>' +
-                summary() +
+                compareHtml(nScored(), cmpOpen, summary()) +
                 '<p class="cap-fineprint" style="margin-top:14px;font-style:italic;">' + esc(BRADEN.COPYRIGHT) + '</p>'
             );
+            const cmp = rootEl.querySelector('.cap-compare');
+            if (cmp) cmp.addEventListener('toggle', function () { cmpOpen = cmp.open; });
             rootEl.querySelectorAll('[data-col-tab]').forEach(function (b) {
                 b.addEventListener('click', function () {
                     const key = b.getAttribute('data-col-tab');
@@ -873,6 +969,10 @@
             '</label>';
         }).join('');
         const legacy = !view0.wordsTicked && view0.recall != null && !(state.words && typeof state.words === 'object');
+        // The retired "Word recall score" dropdown shows only for a recall
+        // number the ticks can't express (an older packet's 1–3 with no word
+        // ticked); 0 is the "None recalled" chip.
+        const showRecallSel = !view0.wordsTicked && view0.recall != null && view0.recall > 0;
         // Who it was done with (state.status, a MINICOG_STATUS key; unset on
         // older packets, so both options start unselected). 'practice' shows
         // state.reason. The reason box is always in the page (hidden until
@@ -926,17 +1026,22 @@
             '<div class="cap-careplan-box">' +
                 '<h4>Scoring</h4>' +
                 '<p>1. ' + esc(MINICOG.SCORE_WORDS) + '</p>' +
-                '<div class="cap-word-opts" role="group" aria-label="Words remembered">' + wordsHtml + '</div>' +
-                (legacy ? '<p class="cap-fineprint" id="capMinicogLegacy">A recall score of ' + esc(view0.recall) + ' was entered earlier without the words. Tick the words remembered to record which ones — the score then follows the ticks.</p>' : '') +
-                '<div class="cap-grid g2" style="margin-top:10px;">' +
-                    field(MINICOG.RECALL_LABEL, 'recall', { tag: 'select', optionsHtml:
-                        '<option value="">—</option>' +
-                        '<option value="0">0</option>' +
-                        '<option value="1">1</option>' +
-                        '<option value="2">2</option>' +
-                        '<option value="3">3</option>'
-                    }) +
+                '<div class="cap-word-opts" role="group" aria-label="Words remembered">' + wordsHtml +
+                    '<button type="button" class="cap-chip cap-mc-none" data-mc-none aria-pressed="false">None recalled</button>' +
                 '</div>' +
+                '<p class="cap-mc-recall" id="capMcRecall" aria-live="polite"></p>' +
+                (legacy ? '<p class="cap-fineprint" id="capMinicogLegacy">A recall score of ' + esc(view0.recall) + ' was entered earlier without the words. Tick the words remembered to record which ones — the score then follows the ticks.</p>' : '') +
+                (showRecallSel
+                    ? '<div class="cap-grid g2" style="margin-top:10px;">' +
+                          field(MINICOG.RECALL_LABEL, 'recall', { tag: 'select', optionsHtml:
+                              '<option value="">—</option>' +
+                              '<option value="0">0</option>' +
+                              '<option value="1">1</option>' +
+                              '<option value="2">2</option>' +
+                              '<option value="3">3</option>'
+                          }) +
+                      '</div>'
+                    : '') +
                 '<p style="margin-top:10px;">2. ' + esc(MINICOG.SCORE_CLOCK) + '</p>' +
                 '<div class="cap-grid g2" style="margin-top:8px;">' +
                     field(MINICOG.CLOCK_LABEL, 'clock', { tag: 'select', optionsHtml:
@@ -981,14 +1086,55 @@
                 recallSel.value = v.wordsTicked ? String(v.recall) : (state.recall == null ? '' : String(state.recall));
             }
         }
+        // "None recalled" = recall 0 with no word ticked
+        const noneBtn = rootEl.querySelector('[data-mc-none]');
+        function noneOn() {
+            const v = CAP.readMinicog(state);
+            return !v.wordsTicked && v.recall === 0;
+        }
         function updateScore() {
             const v = CAP.readMinicog(state);
+            if (noneBtn) {
+                const on = noneOn();
+                noneBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                noneBtn.classList.toggle('selected', on);
+            }
+            const rec = document.getElementById('capMcRecall');
+            if (rec) rec.innerHTML = 'Words recalled: <strong>' + (v.recall == null ? '—' : esc(v.recall)) + '</strong> / ' + MINICOG.WORDS.length;
             const block = document.getElementById('capMinicogScore');
             if (!block) return;
-            if (v.total == null) { block.innerHTML = '<p class="cap-fineprint">' + esc(MINICOG.TOTAL_LABEL) + ': —</p>'; return; }
-            block.innerHTML = scoreBlock(v.total, 'Mini-Cog Total (0–5)', v.label, v.cls) +
-                '<p class="cap-fineprint">' + esc(MINICOG.TOTAL_LABEL) + '</p>';
+            // Same Total bar as the other scales, scored or not
+            block.innerHTML = scoreBlock(v.total == null ? '—' : v.total, 'Mini-Cog Total (0–5)', v.label, v.cls) +
+                '<p class="cap-fineprint cap-scale-legend">' + esc(MINICOG.TOTAL_LABEL) + '</p>';
         }
+        if (noneBtn) noneBtn.addEventListener('click', function () {
+            if (noneOn()) {
+                // Off: give back the recall number held before None was
+                // turned on (e.g. a legacy dropdown score), else blank
+                state.recall = state.recallLegacy == null ? '' : String(state.recallLegacy);
+            } else {
+                // On: with no word ticked, keep the number the dropdown held
+                // so turning None off restores it (with words ticked,
+                // recallLegacy already holds the pre-tick number)
+                if (!CAP.readMinicog(state).wordsTicked) {
+                    state.recallLegacy = state.recall == null ? '' : String(state.recall);
+                }
+                if (state.words && typeof state.words === 'object') {
+                    MINICOG.WORDS.forEach(function (w) { state.words[w.key] = false; });
+                }
+                rootEl.querySelectorAll('input[type="checkbox"][data-minicog-word]').forEach(function (cb) {
+                    cb.checked = false;
+                    const lbl = cb.closest('.cap-word-opt');
+                    if (lbl) lbl.classList.remove('selected');
+                });
+                state.recall = '0';
+            }
+            const note = document.getElementById('capMinicogLegacy');
+            if (note) note.remove();
+            syncRecall();
+            updateScore();
+            if (typeof onChange === 'function') onChange();
+        });
         rootEl.querySelectorAll('input[type="checkbox"][data-minicog-word]').forEach(function (cb) {
             cb.addEventListener('change', function () {
                 if (!state.words || typeof state.words !== 'object') state.words = {};
@@ -1173,7 +1319,7 @@
                 return '<div class="cap-behavior-event">' +
                     '<div class="cap-behavior-head">' +
                         '<span class="cap-behavior-num">Event ' + (i + 1) + '</span>' +
-                        '<button class="cap-row-del" data-del="' + i + '" title="Delete event">&times;</button>' +
+                        '<button type="button" class="cap-row-del" data-del="' + i + '" title="Delete event" aria-label="Delete event ' + (i + 1) + '">&times;</button>' +
                     '</div>' +
                     '<div class="cap-grid g3">' +
                         ev_field('Date', i, 'date', { tag: 'input', type: 'date' }) +
@@ -1219,11 +1365,11 @@
             });
             rootEl.querySelectorAll('[data-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.dataset.del, 10);
-                    state.events.splice(i, 1);
-                    if (!state.events.length) state.events.push(emptyBehavior());
-                    if (typeof onChange === 'function') onChange();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.events; }, parseInt(btn.dataset.del, 10), {
+                        what: 'Behavior event', render: render, onChange: onChange,
+                        reseed: function (list) { list.push(emptyBehavior()); },
+                        delAttr: 'data-del', addSel: '#cap-behavior-add'
+                    });
                 });
             });
             const addBtn = rootEl.querySelector('#cap-behavior-add');
@@ -1237,12 +1383,13 @@
             opts = opts || {};
             const tag = opts.tag || 'textarea';
             const rows = opts.rows || 2;
-            const type = opts.type ? ' type="' + opts.type + '"' : '';
+            const type = ' type="' + esc(opts.type || 'text') + '"';
             const v = (state.events[i] && state.events[i][col]) || '';
+            const id = fieldId('ev' + i + '_' + col);
             const ctl = tag === 'textarea'
-                ? '<textarea data-ev="' + i + '" data-col="' + col + '" rows="' + rows + '" class="cap-tf">' + esc(v) + '</textarea>'
-                : '<input data-ev="' + i + '" data-col="' + col + '"' + type + ' value="' + esc(v) + '" class="cap-tf">';
-            return '<div class="cap-field"><label class="cap-label">' + esc(label) + '</label>' + ctl + '</div>';
+                ? '<textarea id="' + id + '" data-ev="' + i + '" data-col="' + col + '" rows="' + rows + '" class="cap-tf">' + esc(v) + '</textarea>'
+                : '<input id="' + id + '" data-ev="' + i + '" data-col="' + col + '"' + type + ' value="' + esc(v) + '" class="cap-tf">';
+            return '<div class="cap-field"><label class="cap-label" for="' + id + '">' + esc(label) + '</label>' + ctl + '</div>';
         }
         render();
     };
@@ -1259,9 +1406,9 @@
         const migrated = !isNew && NCSBN_ROWS.some(function (r) { return String(view[r.key] || '').trim(); });
         const stepsHtml = NCSBN_ROWS.map(function (s) {
             return '<div class="cap-ncsbn-step">' +
-                '<div class="cap-ncsbn-num' + (s.num.length > 1 ? ' wide' : '') + '">' + esc(s.num) + '</div>' +
+                '<div class="cap-ncsbn-num' + ((s.badge || s.num).length > 1 ? ' wide' : '') + '">' + esc(s.badge || s.num) + '</div>' +
                 '<div class="cap-ncsbn-body">' +
-                    '<h4>' + esc(s.step) + '</h4>' +
+                    '<h4>' + esc(s.step + (s.cont ? ' (continued)' : '')) + '</h4>' +
                     '<p class="cap-hint" style="margin-bottom:6px;">' + esc(s.prompt) + '</p>' +
                     '<textarea data-ncsbn="' + esc(s.key) + '" rows="3" class="cap-tf" aria-label="' + esc(s.step + ' — ' + s.prompt) + '"></textarea>' +
                 '</div>' +
@@ -1323,7 +1470,7 @@
                                 return '<option' + (k === n.format ? ' selected' : '') + '>' + k + '</option>';
                             }).join('') +
                         '</select>' +
-                        '<button class="cap-row-del" data-del="' + i + '" title="Delete note">&times;</button>' +
+                        '<button type="button" class="cap-row-del" data-del="' + i + '" title="Delete note" aria-label="Delete note ' + (i + 1) + '">&times;</button>' +
                     '</div>' +
                     '<div class="cap-grid g3">' +
                         '<div class="cap-field"><label class="cap-label">Date</label><input type="date" data-note="' + i + '" data-col="date" class="cap-tf" value="' + esc(n.date) + '"></div>' +
@@ -1364,11 +1511,11 @@
             // Wire delete
             rootEl.querySelectorAll('[data-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.dataset.del, 10);
-                    state.notes.splice(i, 1);
-                    if (!state.notes.length) state.notes.push(emptyNote());
-                    if (typeof onChange === 'function') onChange();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.notes; }, parseInt(btn.dataset.del, 10), {
+                        what: 'Progress note', render: render, onChange: onChange,
+                        reseed: function (list) { list.push(emptyNote()); },
+                        delAttr: 'data-del', addSel: '#cap-pn-add'
+                    });
                 });
             });
             // Wire add
@@ -1482,6 +1629,7 @@
         function changed() {
             state._schema = 5;
             if (typeof onChange === 'function') onChange();
+            queueJumpDots();
         }
         // Grow a textarea to its content (border included) so answers never clip
         function grow(ta) {
@@ -1502,25 +1650,43 @@
         h2tResizeHandler = onResize;
         window.addEventListener('resize', onResize);
         function fid(key) { return uid + '-' + key; }
-        function tf(id, ariaLabel, cls) {
+        // f (optional): a form field's editor-only inputmode / placeholder
+        // (vitals). Still a textarea, so the value is saved and printed as typed.
+        function tf(id, ariaLabel, cls, f) {
+            f = f || {};
             return '<textarea id="' + fid(id) + '" rows="1" class="cap-tf cap-h2t-tf' + (cls ? ' ' + cls : '') + '" data-h2t="' + esc(id) + '"' +
-                (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : '') + '>' + esc(vals[id] || '') + '</textarea>';
+                (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : '') +
+                (f.inputmode ? ' inputmode="' + esc(f.inputmode) + '"' : '') +
+                (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + '>' + esc(vals[id] || '') + '</textarea>';
+        }
+        // Quick-fill words under a box (cap-modules.js `chips`; screen only).
+        // They only insert text: see chipInsert().
+        function chipsHtml(it, name) {
+            if (!Array.isArray(it.chips) || !it.chips.length) return '';
+            return '<div class="cap-h2t-chips" role="group" aria-label="' + esc('Quick fill: ' + name) + '">' +
+                it.chips.map(function (c) {
+                    return '<button type="button" class="cap-chip" data-h2t-chip="' + esc(it.id) + '" data-chip-text="' + esc(c) + '">' + esc(c) + '</button>';
+                }).join('') +
+            '</div>';
         }
         // ctxLabel: region (and group) name, so a screen reader hears
         // "Upper Extremities, ROM: Left" rather than just "Left".
-        function textHtml(it, sub) {
+        function textHtml(it, sub, ctxLabel) {
+            const chips = chipsHtml(it, [ctxLabel, it.label.replace(/:$/, '')].filter(Boolean).join(', '));
             return '<div class="cap-h2t-item' + (sub || it.sub ? ' sub' : '') + '">' +
                 '<label class="cap-h2t-lbl" for="' + fid(it.id) + '">' + esc(it.label) + '</label>' +
-                tf(it.id) +
+                (chips ? '<div class="cap-h2t-tfwrap">' + tf(it.id) + chips + '</div>' : tf(it.id)) +
             '</div>';
         }
         function checksHtml(it, sub, ctxLabel) {
             const v = vals[it.id];
             const name = [ctxLabel, it.label || it.opts.map(function (o) { return o.label; }).join(' / ')].filter(Boolean).join(', ') +
                 (it.single ? ' (choose one)' : '');
+            const helpId = it.help ? fid(it.id + '-help') : '';
             return '<div class="cap-h2t-item' + (sub || it.sub ? ' sub' : '') + '">' +
                 '<span class="cap-h2t-lbl" aria-hidden="true">' + esc(it.label) + '</span>' +
-                '<div class="cap-h2t-checks" role="group" aria-label="' + esc(name) + '">' +
+                '<div class="cap-h2t-checkwrap">' +
+                '<div class="cap-h2t-checks" role="group" aria-label="' + esc(name) + '"' + (helpId ? ' aria-describedby="' + helpId + '"' : '') + '>' +
                     it.opts.map(function (o) {
                         const on = it.single ? v === o.key : !!(v && v[o.key]);
                         return '<label class="cap-h2t-chk' + (on ? ' selected' : '') + '">' +
@@ -1529,6 +1695,8 @@
                             '<span>' + esc(o.label) + '</span>' +
                         '</label>';
                     }).join('') +
+                '</div>' +
+                (helpId ? '<p class="cap-fineprint cap-h2t-help" id="' + helpId + '">' + esc(it.help) + '</p>' : '') +
                 '</div>' +
             '</div>';
         }
@@ -1539,23 +1707,29 @@
                     if (f.ids) {
                         const aria = f.aria || [f.label, f.label];
                         return '<span class="cap-h2t-mini cap-h2t-split"><label for="' + fid(f.ids[0]) + '">' + esc(f.label) + '</label>' +
-                            tf(f.ids[0], aria[0]) + '<span class="cap-h2t-sep" aria-hidden="true">' + esc(f.sep || '/') + '</span>' + tf(f.ids[1], aria[1]) +
+                            tf(f.ids[0], aria[0], '', f) + '<span class="cap-h2t-sep" aria-hidden="true">' + esc(f.sep || '/') + '</span>' + tf(f.ids[1], aria[1], '', f) +
+                            (f.unit ? '<span class="cap-h2t-unit" aria-hidden="true">' + esc(f.unit) + '</span>' : '') +
                         '</span>';
                     }
-                    return '<span class="cap-h2t-mini"><label for="' + fid(f.id) + '">' + esc(f.label) + '</label>' + tf(f.id) + '</span>';
+                    return '<span class="cap-h2t-mini"><label for="' + fid(f.id) + '">' + esc(f.label) + '</label>' + tf(f.id, '', '', f) + '</span>';
                 }).join('') + '</div>' +
             '</div>';
         }
         function gridHtml(it, ctxLabel) {
             return '<div class="cap-h2t-group" role="group" aria-label="' + esc(ctxLabel + ', ' + it.label) + '">' +
-                '<div class="cap-h2t-lbl cap-h2t-grouplbl" aria-hidden="true">' + esc(it.label) + '</div>' +
+                '<div class="cap-h2t-gridhead">' +
+                    '<div class="cap-h2t-lbl cap-h2t-grouplbl" aria-hidden="true">' + esc(it.label) + '</div>' +
+                    (it.fill ? '<button type="button" class="cap-btn-sm cap-h2t-gridfill" data-h2t-gridfill="' + esc(it.fields.map(function (f) { return f.id; }).join(' ')) + '"' +
+                        ' data-chip-text="' + esc(it.fill) + '">' + esc(it.fill) + ' in all blank ' + esc(it.label.toLowerCase()) + '</button>' : '') +
+                '</div>' +
                 '<div class="cap-h2t-grid2">' + it.fields.map(function (f) {
-                    return '<div class="cap-h2t-cell"><label class="cap-h2t-lbl" for="' + fid(f.id) + '">' + esc(f.label) + '</label>' + tf(f.id) + '</div>';
+                    return '<div class="cap-h2t-cell"><label class="cap-h2t-lbl" for="' + fid(f.id) + '">' + esc(f.label) + '</label>' + tf(f.id) +
+                        chipsHtml(f, it.label + ' ' + f.label) + '</div>';
                 }).join('') + '</div>' +
             '</div>';
         }
         function itemHtml(it, ctxLabel, sub) {
-            if (it.type === 'text') return textHtml(it, sub);
+            if (it.type === 'text') return textHtml(it, sub, ctxLabel);
             if (it.type === 'checks') return checksHtml(it, sub, ctxLabel);
             if (it.type === 'inline') return inlineHtml(it);
             if (it.type === 'grid') return gridHtml(it, ctxLabel);
@@ -1577,8 +1751,8 @@
             }).join('');
         }
         function regionHtml(r) {
-            return '<section class="cap-h2t-region" aria-labelledby="' + fid('r-' + r.id) + '">' +
-                '<h4 id="' + fid('r-' + r.id) + '">' + esc(r.title) + '</h4>' +
+            return '<section class="cap-h2t-region" data-h2t-region="' + esc(r.id) + '" aria-labelledby="' + fid('r-' + r.id) + '">' +
+                '<h4 id="' + fid('r-' + r.id) + '" tabindex="-1">' + esc(r.title) + '</h4>' +
                 r.items.map(function (it) { return itemHtml(it, r.title, false); }).join('') +
                 legacyHtml(r.id) +
             '</section>';
@@ -1586,17 +1760,148 @@
         function colHtml(col) {
             return '<div class="cap-h2t-col">' + H2T.REGIONS.filter(function (r) { return r.col === col; }).map(regionHtml).join('') + '</div>';
         }
+        // Region links at the top of the panel (screen only): jump within the
+        // long form; a dot marks a region that has entries.
+        const JUMP_SHORT = { ue: 'Upper ext.', le: 'Lower ext.' };
+        const jumpHtml = '<nav class="cap-h2t-jump" aria-label="Jump to a Head-to-Toe region">' +
+            H2T.REGIONS.map(function (r) {
+                return '<button type="button" class="cap-h2t-jumplink" data-h2t-jump="' + esc(r.id) + '"' +
+                    (JUMP_SHORT[r.id] ? ' title="' + esc(r.title) + '"' : '') + '>' +
+                    '<span aria-hidden="true">' + esc(JUMP_SHORT[r.id] || r.title) + '</span>' +
+                    '<span class="cap-sr">' + esc(r.title) + '</span>' +
+                    '<span class="cap-h2t-jumpdot" aria-hidden="true" hidden></span>' +
+                    '<span class="cap-sr" data-jump-sr hidden>, has entries</span>' +
+                '</button>';
+            }).join('') +
+        '</nav>';
         const migratedNote = (view.legacy.length && !view.isNew)
             ? '<p class="cap-fineprint cap-ncsbn-migrated">This Head-to-Toe now follows the program\'s form. What you wrote earlier is kept as "Previous notes" in the matching section: ' +
               esc(view.legacy.map(function (l) { return l.label + ' → ' + (regionTitle[l.region] || l.region); }).join(' · ')) + '.</p>'
             : '';
 
+        // Day 2: copy Day 1 into the blank boxes (screen only; shown when
+        // Day 1 has something to copy)
+        const day1 = ctx.day === 2 ? day1Copyable() : [];
+        const copyHtml = day1.length
+            ? '<div class="cap-h2t-copy">' +
+                  '<button type="button" class="cap-btn-sm" data-h2t-copy="1" aria-describedby="' + fid('copy-help') + '">Copy Day 1 into blank fields</button>' +
+                  '<p class="cap-fineprint" id="' + fid('copy-help') + '">Fills only empty boxes and unticked groups. Vitals, Weight, Last BM, LOC, Orientation and Pain are left for today\'s values. Change anything that differs today.</p>' +
+              '</div>'
+            : '';
         rootEl.innerHTML = panelHint(
             ctx.title || H2T.TITLE || 'Head-to-Toe Assessment',
             (ctx.hint ? esc(ctx.hint) + ' ' : '') + 'Laid out like the program\'s form. Tick what applies and fill in the blanks — anything left empty prints as a blank line for your instructor.',
+            copyHtml +
+            jumpHtml +
             migratedNote +
             '<div class="cap-h2t-cols">' + colHtml('L') + colHtml('R') + '</div>'
         );
+
+        // ---- quick-fill chips: a blank box gets the word; otherwise it is
+        // added after a comma (never twice in a row) ----
+        function setText(id, value) {
+            const ta = rootEl.querySelector('textarea[data-h2t="' + id + '"]');
+            state[id] = value;
+            if (ta) { ta.value = value; grow(ta); }
+        }
+        function chipInsert(id, word) {
+            const cur = String(state[id] == null ? '' : state[id]);
+            const t = cur.trim();
+            if (t === word || new RegExp('(^|,\\s*)' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$').test(t)) return false;
+            setText(id, t ? t.replace(/[,;\s]+$/, '') + ', ' + word : word);
+            return true;
+        }
+        rootEl.querySelectorAll('[data-h2t-chip]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                if (chipInsert(b.getAttribute('data-h2t-chip'), b.getAttribute('data-chip-text'))) changed();
+            });
+        });
+        rootEl.querySelectorAll('[data-h2t-gridfill]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                const word = b.getAttribute('data-chip-text');
+                const ids = b.getAttribute('data-h2t-gridfill').split(' ').filter(function (id) {
+                    return !String(state[id] == null ? '' : state[id]).trim();
+                });
+                if (!ids.length) { toastInfo('Every box here already has text.'); return; }
+                const prev = {};
+                ids.forEach(function (id) { prev[id] = state[id]; setText(id, word); });
+                changed();
+                const modId = ctx.moduleId || 'headToToe';
+                const seq = rootEl.getAttribute('data-cap-seq');
+                toastUndo('Filled ' + ids.length + ' box' + (ids.length === 1 ? '' : 'es') + ' with "' + word + '"', '', function () {
+                    // The module was turned off (or reloaded) since
+                    if (typeof CTX.getState === 'function' && CTX.getState(modId) !== state) return;
+                    ids.forEach(function (id) {
+                        if (state[id] !== word) return;
+                        if (prev[id] === undefined) delete state[id]; else state[id] = prev[id];
+                    });
+                    state._schema = 5;
+                    if (typeof onChange === 'function') onChange();
+                    // Redraw only this module's tab, if it is the one on screen
+                    if (rootEl.getAttribute('data-cap-seq') === seq) {
+                        ids.forEach(function (id) {
+                            const ta = rootEl.querySelector('textarea[data-h2t="' + id + '"]');
+                            if (ta) { ta.value = state[id] == null ? '' : state[id]; grow(ta); }
+                        });
+                        queueJumpDots();
+                    } else if (typeof CTX.rerender === 'function') CTX.rerender(modId);
+                });
+            });
+        });
+
+        // ---- Day 2: Copy Day 1 into blank fields ----
+        const copyBtn = rootEl.querySelector('[data-h2t-copy]');
+        if (copyBtn) copyBtn.addEventListener('click', copyDay1);
+
+        // ---- region links ----
+        function regionHasEntries(sec) {
+            if (sec.querySelector('.cap-body-mk')) return true;
+            if (sec.querySelector('input[type="checkbox"]:checked')) return true;
+            return Array.prototype.some.call(sec.querySelectorAll('textarea[data-h2t]'), function (ta) { return !!ta.value.trim(); });
+        }
+        function refreshJumpDots() {
+            rootEl.querySelectorAll('[data-h2t-jump]').forEach(function (b) {
+                const sec = rootEl.querySelector('[data-h2t-region="' + b.getAttribute('data-h2t-jump') + '"]');
+                const on = !!sec && regionHasEntries(sec);
+                b.classList.toggle('has-data', on);
+                b.querySelector('.cap-h2t-jumpdot').hidden = !on;
+                b.querySelector('[data-jump-sr]').hidden = !on;
+            });
+        }
+        let jumpPending = false;
+        function queueJumpDots() {
+            if (jumpPending) return;
+            jumpPending = true;
+            setTimeout(function () { jumpPending = false; if (rootEl.querySelector('.cap-h2t-jump')) refreshJumpDots(); }, 0);
+        }
+        rootEl.querySelectorAll('[data-h2t-jump]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                const sec = rootEl.querySelector('[data-h2t-region="' + b.getAttribute('data-h2t-jump') + '"]');
+                const h = sec && sec.querySelector('h4');
+                if (!h) return;
+                // Land under the pinned head (and the pinned link row, when it is)
+                const head = document.querySelector('.cap-sticky');
+                const bar = rootEl.querySelector('.cap-h2t-jump');
+                const barH = bar && window.getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+                const y = h.getBoundingClientRect().top + window.pageYOffset - (head ? head.offsetHeight : 0) - barH - 10;
+                window.scrollTo(0, Math.max(0, y));
+                h.focus({ preventScroll: true });
+            });
+        });
+        refreshJumpDots();
+        // --cap-h2t-jump-h: the link row's height. The page adds it to the
+        // scroll padding while the row is pinned, so a control that gets
+        // keyboard focus is not scrolled in behind it. The row wraps.
+        const jumpBar = rootEl.querySelector('.cap-h2t-jump');
+        if (jumpBar) {
+            const setJumpH = function () {
+                if (jumpBar.isConnected) document.documentElement.style.setProperty('--cap-h2t-jump-h', jumpBar.offsetHeight + 'px');
+            };
+            setJumpH();
+            if (h2tJumpObserver) h2tJumpObserver.disconnect();
+            h2tJumpObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(setJumpH) : null;
+            if (h2tJumpObserver) h2tJumpObserver.observe(jumpBar);
+        }
 
         // ---- text fields (incl. "Previous notes", bound to their old keys) ----
         rootEl.querySelectorAll('textarea[data-h2t]').forEach(function (ta) {
@@ -1631,6 +1936,76 @@
                 changed();
             });
         });
+
+        // Day 1 values that can go into Day 2: every form field except the
+        // vitals, weight, last BM, LOC, orientation and the Pain region
+        // (today's values), and the body markers.
+        // [{ id, kind: 'text' | 'single' | 'multi' | 'body', value }]
+        function day1Copyable() {
+            const d1state = otherState('headToToe');
+            if (!CAP.readHeadToToe || !d1state || !Object.keys(d1state).length) return [];
+            const d1 = CAP.readHeadToToe(d1state);
+            // Weight and Last BM are dated measurements, LOC and Orientation
+            // are re-assessed each day: today's values, like the vitals
+            const SKIP = { gen_temp: 1, gen_r: 1, gen_p: 1, gen_sao2: 1, gen_bp_sys: 1, gen_bp_dia: 1,
+                gen_weight: 1, gen_lastbm: 1, gen_loc: 1, gen_orient: 1 };
+            const out = [];
+            function add(id, kind) {
+                if (SKIP[id]) return;
+                const v = kind === 'body' ? d1.markers : d1.values[id];
+                if (kind === 'text' && String(v == null ? '' : v).trim()) out.push({ id: id, kind: kind, value: String(v) });
+                else if (kind === 'single' && v) out.push({ id: id, kind: kind, value: v });
+                else if (kind === 'multi' && v && typeof v === 'object' && Object.keys(v).some(function (k) { return v[k]; })) {
+                    const o = {};
+                    Object.keys(v).forEach(function (k) { if (v[k]) o[k] = true; });
+                    out.push({ id: id, kind: kind, value: o });
+                } else if (kind === 'body' && Array.isArray(v) && v.length) {
+                    out.push({ id: id, kind: kind, value: v.map(function (m) { return { view: m.view, x: m.x, y: m.y, note: m.note }; }) });
+                }
+            }
+            function walk(it) {
+                if (it.type === 'text') add(it.id, 'text');
+                else if (it.type === 'checks') add(it.id, it.single ? 'single' : 'multi');
+                else if (it.type === 'inline' || it.type === 'grid') it.fields.forEach(function (f) { (f.ids || [f.id]).forEach(function (id) { add(id, 'text'); }); });
+                else if (it.type === 'group') it.items.forEach(walk);
+                else if (it.type === 'body') add(it.id, 'body');
+            }
+            H2T.REGIONS.forEach(function (r) { if (r.id !== 'pain') r.items.forEach(walk); });
+            return out;
+        }
+        function isBlankH2t(v, kind) {
+            if (kind === 'text') return !String(v == null ? '' : v).trim();
+            if (kind === 'single') return !v;
+            if (kind === 'multi') return !(v && typeof v === 'object' && Object.keys(v).some(function (k) { return v[k]; }));
+            return !(Array.isArray(v) && v.length);
+        }
+        function copyDay1() {
+            const list = day1Copyable();
+            const cur = CAP.readHeadToToe(state);
+            const done = [];   // { id, had, prev, value }
+            list.forEach(function (c) {
+                const now = c.kind === 'body' ? cur.markers : cur.values[c.id];
+                if (!isBlankH2t(now, c.kind)) return;
+                done.push({ id: c.id, had: Object.prototype.hasOwnProperty.call(state, c.id), prev: state[c.id], value: c.value });
+                state[c.id] = JSON.parse(JSON.stringify(c.value));
+            });
+            if (!done.length) { toastInfo('Nothing to copy: every box Day 1 filled already has an entry today.'); return; }
+            const modId = ctx.moduleId || 'headToToe';
+            changed();
+            if (typeof CTX.rerender === 'function') CTX.rerender(modId);
+            refocus(rootEl, '[data-h2t-copy]', {});
+            const n = done.length;
+            toastUndo('Copied ' + n + ' Day 1 entr' + (n === 1 ? 'y' : 'ies') + ' into blank fields', 'Check each against today\'s assessment.', function () {
+                if (typeof CTX.getState === 'function' && CTX.getState(modId) !== state) return;
+                done.forEach(function (d) {
+                    if (JSON.stringify(state[d.id]) !== JSON.stringify(d.value)) return;
+                    if (d.had) state[d.id] = d.prev; else delete state[d.id];
+                });
+                state._schema = 5;
+                if (typeof onChange === 'function') onChange();
+                if (typeof CTX.rerender === 'function') CTX.rerender(modId);
+            });
+        }
 
         // ---- body diagram (Skin) ----
         const bodyItem = (function () {
@@ -1795,13 +2170,17 @@
             const notes = (state.notes && typeof state.notes === 'object') ? state.notes : {};
             const factorsHtml = HENDRICH.FACTORS.map(function (f) {
                 const isOn = !!state.factors[f.id];
-                return '<div class="cap-hendrich-item">' +
+                // Findings box once the factor is ticked (or already has text)
+                const showNote = isOn || String(notes[f.id] == null ? '' : notes[f.id]).trim() !== '';
+                return '<div class="cap-hendrich-item' + (showNote ? '' : ' no-note') + '">' +
                     '<label class="cap-hendrich-row' + (isOn ? ' selected' : '') + '">' +
                         '<input type="checkbox" data-hendrich="' + f.id + '"' + (isOn ? ' checked' : '') + '>' +
                         '<span class="cap-hendrich-label">' + esc(f.label) + '</span>' +
                         '<span class="cap-hendrich-pts">' + f.pts + '</span>' +
                     '</label>' +
-                    '<textarea class="cap-tf cap-hendrich-note" rows="1" data-hnote="' + f.id + '" placeholder="Findings" aria-label="' + esc('Findings — ' + f.label) + '">' + esc(notes[f.id]) + '</textarea>' +
+                    (showNote
+                        ? '<textarea class="cap-tf cap-hendrich-note" rows="1" data-hnote="' + f.id + '" placeholder="Findings" aria-label="' + esc('Findings — ' + f.label) + '">' + esc(notes[f.id]) + '</textarea>'
+                        : '') +
                 '</div>';
             }).join('');
             const ugHtml = HENDRICH.GUG.map(function (o) {
@@ -1841,18 +2220,18 @@
                     ' so Male Gender is scored correctly.</p>';
             }
             if (age >= 65) {
-                checks += '<p class="cap-fineprint cap-hendrich-check">Template: Hendrich II for geriatric patients, Morse for the general population.</p>';
+                checks += '<p class="cap-fineprint cap-hendrich-check">This ' + who() + ' is 65 or older. The packet uses Hendrich II for older adults and Morse for the general population.</p>';
             }
             rootEl.innerHTML = panelHint(
                 HENDRICH.TITLE,
-                'Check each risk factor present and note the findings beside it, then score the Get Up &amp; Go Test. ' + esc(HENDRICH.HIGH) + '.',
+                'Check each risk factor present and note the findings beside it, then score the Get Up &amp; Go Test.',
                 (checks ? '<div class="cap-hendrich-checks">' + checks + '</div>' : '') +
                 '<div class="cap-hendrich-head" aria-hidden="true"><span>Risk factor · points</span><span>Findings</span></div>' +
                 '<div class="cap-hendrich-list">' + factorsHtml + '</div>' +
                 '<h4 style="margin:14px 0 6px;font-size:13px;color:var(--clx-text-primary);">' + esc(HENDRICH.GUG_TITLE) + '</h4>' +
                 '<div class="cap-morse-opts" role="radiogroup" aria-label="' + esc(HENDRICH.GUG_TITLE) + '">' + ugHtml + '</div>' +
                 scoreBlock(sc.scored ? sc.total : '—', 'Total Score', sc.label, sc.cls) +
-                '<p class="cap-fineprint">' + esc(HENDRICH.HIGH) + '</p>' + '<p class="cap-fineprint" style="font-style:italic;">Hendrich II Fall Risk Model™ © AHI of Indiana, Inc. All rights reserved. (Hendrich, Bender and Nyhuis, 2003)</p>'
+                '<p class="cap-fineprint cap-scale-legend">' + esc(HENDRICH.HIGH) + '</p>' + '<p class="cap-fineprint" style="font-style:italic;">Hendrich II Fall Risk Model™ © AHI of Indiana, Inc. All rights reserved. (Hendrich, Bender and Nyhuis, 2003)</p>'
             );
             rootEl.querySelectorAll('input[type="checkbox"][data-hendrich]').forEach(function (cb) {
                 cb.addEventListener('change', function () {
@@ -1902,7 +2281,7 @@
                 return '<div class="cap-ref-row">' +
                     '<span class="cap-ref-num">' + (i + 1) + '.</span>' +
                     '<textarea data-ref="' + i + '" rows="3" class="cap-tf" placeholder="Author, A. A. (Year). Title of work. Journal Name, Volume(Issue), pages. https://doi.org/...">' + esc(r) + '</textarea>' +
-                    '<button class="cap-row-del" data-del="' + i + '" title="Delete reference">&times;</button>' +
+                    '<button type="button" class="cap-row-del" data-del="' + i + '" title="Delete reference" aria-label="Delete reference ' + (i + 1) + '">&times;</button>' +
                 '</div>';
             }).join('');
             rootEl.innerHTML = panelHint(
@@ -1920,11 +2299,11 @@
             });
             rootEl.querySelectorAll('[data-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.dataset.del, 10);
-                    state.refs.splice(i, 1);
-                    if (!state.refs.length) state.refs.push('');
-                    if (typeof onChange === 'function') onChange();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.refs; }, parseInt(btn.dataset.del, 10), {
+                        what: 'Reference', render: render, onChange: onChange,
+                        reseed: function (list) { list.push(''); },
+                        delAttr: 'data-del', addSel: '#cap-ref-add'
+                    });
                 });
             });
             const addBtn = rootEl.querySelector('#cap-ref-add');
@@ -1996,9 +2375,11 @@
                 return '<div class="cap-cm-lbl" id="' + id + '-lbl">' + esc(f.label) + '</div>' +
                     '<ol class="cap-cm-list" aria-labelledby="' + id + '-lbl">' +
                     m.dx.map(function (t, i) {
+                        // The example shows in the first entry only
+                        const ph = i === 0 && f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '';
                         return '<li class="cap-cm-item">' +
                             '<span class="cap-cm-num" aria-hidden="true">' + (i + 1) + '.</span>' +
-                            '<textarea data-cmdx="' + i + '" rows="2" class="cap-tf cap-cm-tf" aria-label="Nursing diagnosis ' + (i + 1) + '">' + esc(t) + '</textarea>' +
+                            '<textarea data-cmdx="' + i + '" rows="2" class="cap-tf cap-cm-tf" aria-label="Nursing diagnosis ' + (i + 1) + '"' + ph + '>' + esc(t) + '</textarea>' +
                             '<button type="button" class="cap-row-del" data-cmdx-del="' + i + '" title="Remove nursing diagnosis" aria-label="Remove nursing diagnosis ' + (i + 1) + '">&times;</button>' +
                         '</li>';
                     }).join('') +
@@ -2022,7 +2403,8 @@
                 }
             }
             return '<label class="cap-cm-lbl" for="' + id + '">' + esc(f.label) + '</label>' +
-                '<textarea id="' + id + '" data-cmf="' + esc(f.key) + '" rows="3" class="cap-tf cap-cm-tf">' + esc(cur) + '</textarea>' +
+                '<textarea id="' + id + '" data-cmf="' + esc(f.key) + '" rows="3" class="cap-tf cap-cm-tf"' +
+                    (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + '>' + esc(cur) + '</textarea>' +
                 extra;
         }
 
@@ -2101,6 +2483,10 @@
             if (!m.dx.length) m.dx.push('');
             const anyDetail = m.problems.some(problemHasData);
             const open = detailOpen != null ? detailOpen : anyDetail;
+            // The pre-6/24 "Care plan detail" isn't on the program form: a
+            // program-cap packet shows it only when it already has entries
+            // (an empty one doesn't print either). Nothing is deleted.
+            const showDetail = CTX.preset !== 'program-cap' || anyDetail;
 
             rootEl.innerHTML = panelHint(
                 CM.TITLE || 'Nursing Concept Map',
@@ -2117,24 +2503,29 @@
                     // reads, so Tab / screen-reader order follows the layout
                     CM.BOXES.slice().sort(function (a, b) { return (a.row - b.row) || (a.col - b.col); }).map(boxHtml).join('') +
                 '</div>' +
-                '<details class="cap-cm-detail"' + (open ? ' open' : '') + '>' +
-                    '<summary>' + esc(CM.DETAIL_TITLE || 'Care plan detail') + ' <span class="cap-cm-opt">(optional)</span></summary>' +
-                    '<div class="cap-cm-detail-body">' +
-                        '<p class="cap-hint">For each problem: supporting data → NANDA diagnosis → goals → interventions and rationales → evaluation criteria. Prints after the map.</p>' +
-                        m.problems.map(problemHtml).join('') +
-                        '<button type="button" class="cap-add-row" data-cm-add="1">+ Add problem</button>' +
-                    '</div>' +
-                '</details>'
+                (showDetail
+                    ? '<details class="cap-cm-detail"' + (open ? ' open' : '') + '>' +
+                          '<summary>' + esc(CM.DETAIL_TITLE || 'Care plan detail') + ' <span class="cap-cm-opt">(optional)</span></summary>' +
+                          '<div class="cap-cm-detail-body">' +
+                              '<p class="cap-hint">For each problem: supporting data → NANDA diagnosis → goals → interventions and rationales → evaluation criteria. Prints after the map.</p>' +
+                              m.problems.map(problemHtml).join('') +
+                              '<button type="button" class="cap-add-row" data-cm-add="1">+ Add problem</button>' +
+                          '</div>' +
+                      '</details>'
+                    : '')
             );
 
             // Map text boxes
             rootEl.querySelectorAll('textarea[data-cmf]').forEach(function (ta) {
                 const key = ta.getAttribute('data-cmf');
+                // "Use Primary Diagnosis…" / "Copy names…" go once the box has text
+                const copyBtn = ta.parentNode ? ta.parentNode.querySelector('[data-cm-copy="' + key + '"]') : null;
                 autoGrow(ta);
                 ta.addEventListener('input', function () {
                     adopt();
                     state[key] = ta.value;
                     autoGrow(ta);
+                    if (copyBtn) copyBtn.hidden = ta.value.trim() !== '';
                     changed();
                 });
             });
@@ -2151,11 +2542,10 @@
             });
             rootEl.querySelectorAll('[data-cmdx-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.getAttribute('data-cmdx-del'), 10);
-                    adopt();
-                    m.dx.splice(i, 1);
-                    changed();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.nursingDx; }, parseInt(btn.getAttribute('data-cmdx-del'), 10), {
+                        what: 'Nursing diagnosis', render: render, onChange: onChange, before: adopt,
+                        delAttr: 'data-cmdx-del', addSel: '[data-cmdx-add]'
+                    });
                 });
             });
             const dxAdd = rootEl.querySelector('[data-cmdx-add]');
@@ -2205,11 +2595,10 @@
             });
             rootEl.querySelectorAll('[data-cm-del]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.getAttribute('data-cm-del'), 10);
-                    adopt();
-                    m.problems.splice(i, 1);
-                    changed();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.problems; }, parseInt(btn.getAttribute('data-cm-del'), 10), {
+                        what: 'Problem', render: render, onChange: onChange, before: adopt,
+                        delAttr: 'data-cm-del', addSel: '[data-cm-add]'
+                    });
                 });
             });
             const addBtn = rootEl.querySelector('[data-cm-add]');
@@ -3183,10 +3572,19 @@
                       '<button type="button" class="cap-link-btn" data-goto-tab="info">Patient Info</button>' +
                       ' for sex-specific ranges (Hgb, Hct, RBC, creatinine).</p>')
                 : '';
+            // One draw date into every drawn row's blank Test (Date) cell.
+            // The picker starts on Patient Info's Clinical date; it is never
+            // saved itself.
+            const dateTool = '<div class="cap-labs-tools cap-labs-datetool">' +
+                '<label class="cap-labs-datelbl" for="capLabsDate">Draw date</label>' +
+                '<input type="date" id="capLabsDate" class="cap-tf cap-labs-date" value="' + esc(drawDate) + '">' +
+                '<button type="button" class="cap-btn-sm" data-labs-date="1" aria-describedby="capLabsDateHint">Same date for all drawn labs</button>' +
+                '<p class="cap-fineprint" id="capLabsDateHint">Fills blank Test (Date) cells on rows with a result (not "Not drawn").</p>' +
+            '</div>';
             rootEl.innerHTML = panelHint(
                 'Lab Values',
                 'Use your facility\'s normal values. Give every lab its normal value and interpretation, even one that wasn\'t drawn. Blank rows print as blank lines for your instructor.',
-                tools +
+                tools + dateTool +
                 '<div class="cap-labs-wrap"><table class="cap-labs-table">' +
                     '<thead><tr><th scope="col">Lab</th>' +
                         LAB_COLUMNS.map(function (c) { return '<th scope="col">' + esc(c.title) + '</th>'; }).join('') +
@@ -3238,11 +3636,10 @@
             });
             rootEl.querySelectorAll('[data-del-extra]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const i = parseInt(btn.getAttribute('data-del-extra'), 10);
-                    if (!Array.isArray(state.extra)) return;
-                    state.extra.splice(i, 1);
-                    changed();
-                    render();
+                    deleteRow(rootEl, state, function () { return state.extra; }, parseInt(btn.getAttribute('data-del-extra'), 10), {
+                        what: 'Added lab', render: render, onChange: onChange,
+                        delAttr: 'data-del-extra', addSel: '#capLabsAdd'
+                    });
                 });
             });
             const add = rootEl.querySelector('#capLabsAdd');
@@ -3256,6 +3653,10 @@
             });
             const fill = rootEl.querySelector('[data-labs-fill]');
             if (fill) fill.addEventListener('click', fillNormals);
+            const dIn = rootEl.querySelector('#capLabsDate');
+            if (dIn) dIn.addEventListener('change', function () { drawDate = dIn.value; });
+            const dBtn = rootEl.querySelector('[data-labs-date]');
+            if (dBtn) dBtn.addEventListener('click', fillDates);
             wireTabLinks(rootEl);
             refreshFlags();
         }
@@ -3286,6 +3687,55 @@
             if (interp) {
                 try { interp.focus({ preventScroll: true }); } catch (e) { interp.focus(); }
             }
+        }
+
+        // The draw date into BLANK Test (Date) cells of rows that have a
+        // result other than "Not drawn" (standard and added rows), typed as
+        // M/D/YYYY like a student would; Undo puts back only the cells still
+        // holding it.
+        let drawDate = String(otherState('info').date == null ? '' : otherState('info').date).trim();
+        function drawn(o) { return !blank(o.result) && !/^\s*not drawn\s*$/i.test(strv(o.result)); }
+        function fillDates() {
+            const dIn = rootEl.querySelector('#capLabsDate');
+            if (dIn) drawDate = dIn.value;
+            const text = fmtDate(drawDate).trim();
+            if (!text) {
+                toastInfo('Pick the draw date first.');
+                if (dIn) dIn.focus();
+                return;
+            }
+            const done = [];   // { obj, had, prev }
+            const rows = state.rows && typeof state.rows === 'object' ? state.rows : {};
+            LAB_GROUPS.forEach(function (g) {
+                g.rows.forEach(function (r) {
+                    const o = rows[r.id];
+                    if (!o || typeof o !== 'object' || !drawn(o) || !blank(o.date)) return;
+                    done.push({ obj: o, had: own(o, 'date'), prev: o.date });
+                    o.date = text;
+                });
+            });
+            (Array.isArray(state.extra) ? state.extra : []).forEach(function (x) {
+                if (!x || !drawn(x) || !blank(x.date)) return;
+                done.push({ obj: x, had: own(x, 'date'), prev: x.date });
+                x.date = text;
+            });
+            if (!done.length) {
+                toastInfo('No drawn lab has a blank Test (Date) cell. Enter a result first; rows marked Not drawn are skipped.');
+                return;
+            }
+            changed();
+            redraw();
+            refocus(rootEl, '[data-labs-date]', {});
+            const n = done.length;
+            toastUndo('Dated ' + n + ' lab' + (n === 1 ? '' : 's') + ' ' + text, '', function () {
+                done.forEach(function (d) {
+                    if (strv(d.obj.date) !== text) return;
+                    if (d.had) d.obj.date = d.prev;
+                    else delete d.obj.date;
+                });
+                changed();
+                redraw();
+            });
         }
 
         // Textbook ranges into BLANK Normal Values cells only (standard rows,
